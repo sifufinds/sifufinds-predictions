@@ -1,7 +1,7 @@
 // Pulls bookmaker odds for competitions that have an odds-provider sport key and matches events to fixtures.
 // Competition mapping: competitions.provider_refs.the_odds_api = 'soccer_epl' (set in admin).
 import { adminClient } from '../_shared/supabase.ts';
-import { handler, json, requireJobAuth, HttpError } from '../_shared/http.ts';
+import { handler, json, providerBase, requireJobAuth, HttpError } from '../_shared/http.ts';
 import { loggedFetch, recordProviderError, runJob } from '../_shared/jobs.ts';
 import { theOddsApi } from '../_shared/providers/theOddsApi.ts';
 import { matchEvent } from '../_shared/teamMatch.ts';
@@ -10,12 +10,12 @@ Deno.serve(handler(async (req) => {
   await requireJobAuth(req);
   const db = adminClient();
   const { data: integ } = await db.from('api_integrations').select('*').eq('key', 'the_odds_api').single();
-  const key = Deno.env.get(integ?.config?.secret ?? 'THE_ODDS_API_KEY');
+  const key = Deno.env.get('THE_ODDS_API_KEY');
   if (!integ?.enabled || !key) {
     await recordProviderError(db, 'the_odds_api', 'config', !key ? 'API key not configured' : 'integration disabled');
     throw new HttpError(503, 'The Odds API integration is not configured');
   }
-  const provider = theOddsApi(key, loggedFetch(db, 'the_odds_api'), { regions: integ.config?.regions, markets: integ.config?.markets, base: integ.base_url ?? undefined });
+  const provider = theOddsApi(key, loggedFetch(db, 'the_odds_api'), { regions: integ.config?.regions, markets: integ.config?.markets, base: providerBase(integ.base_url, ['api.the-odds-api.com']) });
 
   const result = await runJob(db, 'sync-odds', async () => {
     const { data: comps } = await db.from('competitions').select('id, provider_refs').eq('active', true).not('provider_refs->>the_odds_api', 'is', null);

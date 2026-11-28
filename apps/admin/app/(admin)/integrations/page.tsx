@@ -27,7 +27,7 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
   for (const l of today ?? []) { const u = (usage[l.integration_key] ??= { n: 0, failed: 0 }); u.n++; if (!l.ok) u.failed++; }
   return (
     <>
-      <PageHeader title="Integrations & jobs" sub="Provider keys live only in Supabase secrets. Config stores the secret's name, never its value." />
+      <PageHeader title="Integrations & jobs" sub="Provider keys live only in Supabase secrets. Config holds non-secret options only (leagues, regions, markets)." />
       <Flash sp={sp} />
       <Card title="Run a job now">
         <div className="flex flex-wrap gap-2">

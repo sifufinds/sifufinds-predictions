@@ -24,7 +24,7 @@ export async function runJob(form: FormData) {
 export async function updateIntegration(form: FormData) {
   await run('/integrations', WRITE_ROLES, async ({ supabase }) => {
     const config = json(form, 'config');
-    if (JSON.stringify(config).match(/"(api_?key|token|password|secret_value)"\s*:/i)) throw new Error('Never store secret values in config; set the secret in Supabase and reference its name in "secret"');
+    if (JSON.stringify(config).match(/"(api_?key|token|password|secret_value)"\s*:/i)) throw new Error('Never store secret values in config; provider keys are fixed Supabase secrets (API_FOOTBALL_KEY, THE_ODDS_API_KEY)');
     check(await supabase.from('api_integrations').update({ enabled: bool(form, 'enabled'), daily_request_limit: num(form, 'daily_request_limit'), config }).eq('key', str(form, 'key')!));
     return 'Integration updated';
   });

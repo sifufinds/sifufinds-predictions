@@ -1,7 +1,7 @@
 // Syncs fixtures, live scores, results, statistics and team news from the configured sports provider.
 // POST { mode: 'upcoming' | 'live' | 'results' | 'team_news' | 'history', days?: number, from?: string, to?: string }
 import { adminClient } from '../_shared/supabase.ts';
-import { handler, json, requireJobAuth, HttpError } from '../_shared/http.ts';
+import { handler, json, providerBase, requireJobAuth, HttpError } from '../_shared/http.ts';
 import { loggedFetch, recordProviderError, runJob } from '../_shared/jobs.ts';
 import { apiFootball } from '../_shared/providers/apiFootball.ts';
 import type { SportsProvider } from '../_shared/providers/types.ts';
@@ -15,12 +15,12 @@ Deno.serve(handler(async (req) => {
   const mode: string = body.mode ?? 'upcoming';
 
   const { data: integ } = await db.from('api_integrations').select('*').eq('key', 'api_football').single();
-  const key = Deno.env.get(integ?.config?.secret ?? 'API_FOOTBALL_KEY');
+  const key = Deno.env.get('API_FOOTBALL_KEY');
   if (!integ?.enabled || !key) {
     await recordProviderError(db, 'api_football', 'config', !key ? 'API key not configured' : 'integration disabled');
     throw new HttpError(503, 'API-Football integration is not configured');
   }
-  const provider: SportsProvider = apiFootball(key, loggedFetch(db, 'api_football'), integ.base_url ?? undefined);
+  const provider: SportsProvider = apiFootball(key, loggedFetch(db, 'api_football'), providerBase(integ.base_url, ['v3.football.api-sports.io']));
   const leagues: Array<{ league: string | number; season: string | number }> = integ.config?.leagues ?? [];
 
   const result = await runJob(db, `sync-fixtures:${mode}`, async () => {

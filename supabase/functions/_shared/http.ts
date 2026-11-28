@@ -9,6 +9,14 @@ export const cors = {
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', ...headers } });
 
+/** Provider base URLs are admin-editable, so only HTTPS URLs on the provider's own hosts are used (keys are never sent elsewhere). */
+export function providerBase(url: string | null | undefined, hosts: string[]): string | undefined {
+  if (!url) return undefined;
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !hosts.includes(u.hostname)) throw new HttpError(400, `base_url host ${u.hostname} is not an allowed provider host`);
+  return url.replace(/\/$/, '');
+}
+
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
