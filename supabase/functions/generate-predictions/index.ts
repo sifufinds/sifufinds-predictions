@@ -102,10 +102,14 @@ Deno.serve(handler(async (req) => {
               fair_odds: +p.fairOdds.toFixed(3), odds_at_publish: p.bestOdds?.odds ?? null, bookmaker_at_publish: p.bestOdds?.bookmaker ?? null,
               expected_value: p.expectedValue != null ? +p.expectedValue.toFixed(5) : null, confidence: p.confidence, data_quality: p.dataQuality, rank_score: +score.toFixed(5),
             };
-            let q = db.from('predictions').select('id, status, version, probability, odds_at_publish').eq('fixture_id', f.id).eq('market', s.market).eq('pick', s.pick).order('version', { ascending: false }).limit(1);
-            q = s.line != null ? q.eq('line', s.line) : q.is('line', null);
-            q = s.side ? q.eq('side', s.side) : q.is('side', null);
-            const { data: existing } = await q.maybeSingle();
+            const same = (published: boolean) => {
+              let q = db.from('predictions').select('id, status, version, probability, odds_at_publish').eq('fixture_id', f.id).eq('market', s.market).eq('pick', s.pick);
+              q = s.line != null ? q.eq('line', s.line) : q.is('line', null);
+              q = s.side ? q.eq('side', s.side) : q.is('side', null);
+              if (published) q = q.eq('status', 'published');
+              return q.order('version', { ascending: false }).limit(1).maybeSingle();
+            };
+            const { data: existing } = await same(false);
             const publishable = autoPublish && CONF_ORDER.indexOf(p.confidence) >= CONF_ORDER.indexOf(minConf);
             if (existing && ['pending_review', 'approved'].includes(existing.status)) {
               const { error } = await db.from('predictions').update(row).eq('id', existing.id);
@@ -114,7 +118,8 @@ Deno.serve(handler(async (req) => {
               // Published, rejected or withdrawn: only a material change creates the next version.
               const moved = Math.abs(Number(existing.probability) - row.probability) >= 0.02 || (existing.odds_at_publish ?? null) !== row.odds_at_publish;
               if (!moved) continue;
-              const supersedes_id = existing.status === 'published' ? existing.id : null;
+              // A correction must supersede the version still live, even if a rejected/withdrawn version sits above it.
+              const supersedes_id = existing.status === 'published' ? existing.id : (await same(true)).data?.id ?? null;
               const { error } = await db.from('predictions').insert({ ...row, version: existing.version + 1, supersedes_id, status: publishable ? 'published' : 'pending_review' });
               if (error) throw error;
               stats.versions++;

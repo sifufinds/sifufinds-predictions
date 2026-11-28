@@ -97,6 +97,9 @@ try {
 
   const gen2 = await fn('generate-predictions', { days: 3 });
   const { count: accas } = await db.from('accumulators').select('id', { count: 'exact', head: true }).eq('for_date', new Date().toISOString().slice(0, 10));
+  const { data: live } = await db.from('predictions').select('fixture_id, market, pick, line, side').eq('status', 'published');
+  const keys = (live ?? []).map((p) => [p.fixture_id, p.market, p.pick, p.line, p.side].join('|'));
+  check(new Set(keys).size === keys.length, 'at most one published version per selection');
   check(gen2.status === 200 && gen2.body.categories > 0 && (accas ?? 0) > 0 && gen2.body.accumulators === accas, `daily selections ${gen2.body.categories}, accumulators ${gen2.body.accumulators}`);
 
   const { data: bk } = await db.from('bookmakers').select('id, affiliate_links!inner(country_code)').eq('active', true).limit(1).single();
