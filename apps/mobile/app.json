@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "SifuFinds Predictions",
+    "slug": "sifufinds-predictions",
+    "scheme": "sifufinds",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "primaryColor": "#1a6b35",
+    "ios": {
+      "bundleIdentifier": "com.sifufinds.predictions",
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.sifufinds.predictions",
+      "adaptiveIcon": {
+        "backgroundColor": "#1a6b35",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "web": { "favicon": "./assets/favicon.png", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-sharing",
+      ["expo-notifications", { "color": "#1a6b35" }],
+      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 200, "backgroundColor": "#1a6b35" }]
+    ],
+    "experiments": { "typedRoutes": true },
+    "extra": { "eas": {} }
+  }
+}

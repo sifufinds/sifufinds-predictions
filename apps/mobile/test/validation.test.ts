@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { ageOn, validateSignUp, type SignUpForm } from '../src/lib/validation';
+
+const now = new Date('2026-11-28T12:00:00Z');
+const ok: SignUpForm = { firstName: 'Ada', lastName: 'Obi', email: 'ada@example.com', password: 'secret123', confirm: 'secret123', country: 'NG', dob: '1990-05-01', terms: true, privacy: true, marketing: false };
+
+describe('ageOn', () => {
+  it('counts birthdays correctly', () => {
+    expect(ageOn('2008-11-28', now)).toBe(18);
+    expect(ageOn('2008-11-29', now)).toBe(17);
+  });
+  it('rejects invalid dates', () => {
+    expect(ageOn('2001-02-30', now)).toBeNull();
+    expect(ageOn('28/11/2000', now)).toBeNull();
+  });
+});
+
+describe('validateSignUp', () => {
+  it('accepts a valid adult', () => expect(validateSignUp(ok, 18, now)).toEqual({}));
+  it('enforces the country minimum age', () => {
+    expect(validateSignUp({ ...ok, dob: '2006-01-01' }, 21, now).dob).toMatch(/at least 21/);
+    expect(validateSignUp({ ...ok, dob: '2006-01-01' }, 18, now).dob).toBeUndefined();
+  });
+  it('requires terms and privacy acceptance', () => {
+    expect(validateSignUp({ ...ok, privacy: false }, 18, now).terms).toBeDefined();
+  });
+  it('validates email, password, confirmation and country', () => {
+    const e = validateSignUp({ ...ok, email: 'x@y', password: 'short', confirm: 'nope', country: '' }, 18, now);
+    expect(Object.keys(e).sort()).toEqual(['confirm', 'country', 'email', 'password']);
+  });
+});
