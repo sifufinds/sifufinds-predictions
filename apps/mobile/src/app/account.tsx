@@ -26,7 +26,7 @@ export default function Account() {
     if (error) throw error; await refreshProfile(); return 'Profile updated';
   });
   const changeEmail = () => run('email', async () => {
-    const { error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: Platform.OS === 'web' ? undefined : Linking.createURL('/auth/callback') });
+    const { error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: Linking.createURL('/auth/callback') });
     if (error) throw error; setEmail(''); return 'Check both your current and new inbox to confirm the change.';
   });
   const changePassword = () => run('password', async () => {

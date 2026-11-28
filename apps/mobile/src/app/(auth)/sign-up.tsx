@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import { getLocales } from 'expo-localization';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { Button, Chip, Field, s } from '../../components/ui';
+import { Button, Card, Chip, Field, s } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { must, useQuery } from '../../lib/useQuery';
 import { colors, space } from '../../lib/theme';
@@ -18,6 +18,7 @@ export default function SignUp() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const { data: countries } = useQuery(() => must(supabase.from('countries').select('code, name, min_gambling_age, gambling_status').order('name')) as Promise<Country[]>);
   const selected = countries?.find((c) => c.code === f.country);
   const filtered = useMemo(() => (countries ?? []).filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase())).slice(0, 12), [countries, query]);
@@ -32,13 +33,24 @@ export default function SignUp() {
     const { error } = await supabase.auth.signUp({
       email: f.email.trim(), password: f.password,
       options: {
-        emailRedirectTo: Platform.OS === 'web' ? undefined : Linking.createURL('/auth/callback'),
+        emailRedirectTo: Linking.createURL('/auth/callback'),
         data: { first_name: f.firstName.trim(), last_name: f.lastName.trim(), country_code: f.country, date_of_birth: f.dob, terms_accepted: f.terms && f.privacy, terms_version: '1', marketing_consent: f.marketing },
       },
     });
     setBusy(false);
     if (error) setServerError(error.message.includes('Database error') ? 'We could not create your account. Check your date of birth meets the minimum age for your country.' : error.message);
+    else setSentTo(f.email.trim());
   };
+
+  if (sentTo) return (
+    <ScrollView style={s.screen} contentContainerStyle={s.pad}>
+      <Card>
+        <Text style={[s.h1, { fontSize: 22, marginBottom: space(2) }]}>Check your inbox</Text>
+        <Text style={[s.muted, { marginBottom: space(4) }]}>We sent a verification link to {sentTo}. Open it on this device to activate your account, then sign in.</Text>
+        <Link href="/(auth)" style={s.link}>Go to sign in</Link>
+      </Card>
+    </ScrollView>
+  );
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
