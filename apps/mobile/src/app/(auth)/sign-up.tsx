@@ -25,6 +25,7 @@ export default function SignUp() {
 
   const submit = async () => {
     const e = validateSignUp(f, selected?.min_gambling_age ?? 18);
+    if (!selected) e.country = 'Select your country from the list';
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true); setServerError(null);
