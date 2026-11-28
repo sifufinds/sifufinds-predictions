@@ -10,3 +10,4 @@ export * from './dataQuality.ts';
 export * from './research.ts';
 export * from './predict.ts';
 export * from './backtest.ts';
+export * from './generic.ts';
