@@ -22,7 +22,8 @@ Deno.serve(handler(async (req) => {
     const { data: due } = await db.from('notifications').select('*').eq('status', 'scheduled').lte('scheduled_at', new Date().toISOString()).limit(20);
     let sent = 0, skipped = 0, invalidTokens = 0;
     for (const n of due ?? []) {
-      await db.from('notifications').update({ status: 'sending' }).eq('id', n.id).eq('status', 'scheduled');
+      const { data: claimed } = await db.from('notifications').update({ status: 'sending' }).eq('id', n.id).eq('status', 'scheduled').select('id');
+      if (!claimed?.length) continue;
       try {
         const aud = n.audience ?? {};
         const pref = aud.pref ?? PREF_BY_CATEGORY[n.category];
