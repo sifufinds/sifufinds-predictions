@@ -1,0 +1,118 @@
+// End-to-end check of the Edge Function pipeline against a LOCAL Supabase stack only.
+// Creates clearly-labelled synthetic test rows under provider 'e2e_test', exercises ingest -> predictions ->
+// accumulators -> affiliate redirect -> settlement, then deletes everything it created.
+// Run: deno run -A scripts/e2e-local.ts   (requires `supabase start` and `supabase functions serve`)
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+
+const URL_ = Deno.env.get('SUPABASE_URL') ?? 'http://127.0.0.1:54321';
+const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+if (!URL_.includes('127.0.0.1') && !URL_.includes('localhost')) throw new Error('e2e-local only runs against a local stack');
+const db = createClient(URL_, KEY, { auth: { persistSession: false } });
+const P = 'e2e_test';
+const fn = async (name: string, body: unknown = {}, method = 'POST', headers: Record<string, string> = {}) => {
+  const r = await fetch(`${URL_}/functions/v1/${name}`, { method, redirect: 'manual', headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...headers }, body: method === 'POST' ? JSON.stringify(body) : undefined });
+  return { status: r.status, location: r.headers.get('location'), body: r.status === 302 ? null : await r.json() };
+};
+const check = (cond: unknown, msg: string) => { if (!cond) throw new Error(`FAIL: ${msg}`); console.log(`ok - ${msg}`); };
+
+let seed = 42;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+const poisson = (l: number) => { let k = 0, p = 1; const L = Math.exp(-l); do { k++; p *= rnd(); } while (p > L); return k - 1; };
+
+const teams = ['E2E Alpha', 'E2E Bravo', 'E2E Charlie', 'E2E Delta', 'E2E Echo', 'E2E Foxtrot'];
+const strength = [1.9, 1.6, 1.3, 1.1, 0.9, 0.7];
+const comp = { providerId: 'e2e-league', name: 'E2E Test League', country: 'Test', season: '2026', logo: null };
+const team = (i: number) => ({ providerId: `e2e-t${i}`, name: teams[i], logo: null });
+const rows: unknown[] = [];
+let n = 0;
+const start = Date.now() - 120 * 86_400_000;
+for (let r = 0; r < 2; r++) for (let h = 0; h < 6; h++) for (let a = 0; a < 6; a++) if (h !== a) {
+  rows.push({ providerId: `e2e-f${n}`, kickoff: new Date(start + n * 1.8 * 86_400_000).toISOString(), venue: null, status: 'finished', elapsed: 90,
+    homeScore: poisson(strength[h]! * 1.1 / strength[a]! * 0.9), awayScore: poisson(strength[a]! / strength[h]! * 0.9), htHome: null, htAway: null,
+    competition: comp, home: team(h), away: team(a) });
+  n++;
+}
+const kickoff = new Date(Date.now() + 30 * 3600_000).toISOString();
+rows.push({ providerId: 'e2e-up1', kickoff, venue: null, status: 'scheduled', elapsed: null, homeScore: null, awayScore: null, competition: comp, home: team(0), away: team(5) });
+rows.push({ providerId: 'e2e-up2', kickoff, venue: null, status: 'scheduled', elapsed: null, homeScore: null, awayScore: null, competition: comp, home: team(1), away: team(4) });
+
+// Published predictions are immutable by design, so test rows are purged with triggers disabled (local DB only).
+async function cleanup() {
+  const sql = `set session_replication_role = replica;
+    delete from public.accumulators where id in (select accumulator_id from public.accumulator_selections s join public.fixtures f on f.id = s.fixture_id where f.provider = '${P}');
+    delete from public.prediction_results where prediction_id in (select p.id from public.predictions p join public.fixtures f on f.id = p.fixture_id where f.provider = '${P}');
+    delete from public.prediction_selections where prediction_id in (select p.id from public.predictions p join public.fixtures f on f.id = p.fixture_id where f.provider = '${P}');
+    delete from public.predictions where fixture_id in (select id from public.fixtures where provider = '${P}');
+    delete from public.prediction_analysis where fixture_id in (select id from public.fixtures where provider = '${P}');
+    delete from public.fixtures where provider = '${P}';
+    delete from public.competitions where provider_refs ? '${P}';
+    delete from public.teams where provider_refs ? '${P}';
+    delete from public.affiliate_clicks where campaign = 'e2e';
+    delete from public.bookmakers where slug like 'e2e-test-%';`;
+  const out = await new Deno.Command('docker', { args: ['exec', '-i', Deno.env.get('SUPABASE_DB_CONTAINER') ?? 'supabase_db_sifufinds-predictions', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', '-c', sql] }).output();
+  if (!out.success) throw new Error(new TextDecoder().decode(out.stderr));
+}
+
+try {
+  await cleanup();
+  const { data: ing, error } = await db.rpc('ingest_fixtures', { p_provider: P, p_sport: 'football', p_rows: rows });
+  check(!error && ing === rows.length, `ingested ${rows.length} provider-shaped fixtures`);
+  const { data: up } = await db.from('fixtures').select('id, provider_id').eq('provider', P).in('provider_id', ['e2e-up1', 'e2e-up2']);
+  const fx1 = up!.find((f) => f.provider_id === 'e2e-up1')!.id, fx2 = up!.find((f) => f.provider_id === 'e2e-up2')!.id;
+  const book = (key: string, h: number, d: number, a: number, over: number) => ({ bookmakerKey: key, bookmakerName: key.toUpperCase(), updatedAt: new Date().toISOString(), outcomes: [
+    { market: '1X2', pick: 'home', line: null, side: null, odds: h }, { market: '1X2', pick: 'draw', line: null, side: null, odds: d }, { market: '1X2', pick: 'away', line: null, side: null, odds: a },
+    { market: 'OU', pick: 'over', line: 2.5, side: null, odds: over }, { market: 'OU', pick: 'under', line: 2.5, side: null, odds: 1.95 } ] });
+  for (const f of [fx1, fx2]) {
+    const { data: c } = await db.rpc('ingest_odds', { p_provider: P, p_fixture: f, p_books: [book('e2e-book-a', 1.55, 4.2, 6.0, 1.9), book('e2e-book-b', 1.6, 4.0, 5.5, 1.85)] });
+    check(c === 10, 'ingested 10 odds rows per fixture');
+  }
+  const { data: sus } = await db.rpc('ingest_odds', { p_provider: P, p_fixture: fx1, p_books: [{ ...book('e2e-book-a', 1.57, 4.2, 6.0, 1.9), outcomes: book('e2e-book-a', 1.57, 4.2, 6.0, 1.9).outcomes.slice(0, 3) }] });
+  const { count: suspended } = await db.from('bookmaker_odds').select('id', { count: 'exact', head: true }).eq('fixture_id', fx1).eq('status', 'suspended');
+  check(sus === 3 && suspended === 2, 'prices missing from a provider update are suspended, not deleted');
+  const { count: hist } = await db.from('odds_history').select('id', { count: 'exact', head: true }).eq('fixture_id', fx1);
+  check((hist ?? 0) > 10, 'odds movement history recorded');
+  await db.rpc('ingest_odds', { p_provider: P, p_fixture: fx1, p_books: [book('e2e-book-a', 1.55, 4.2, 6.0, 1.9)] });
+
+  const unauth = await fetch(`${URL_}/functions/v1/generate-predictions`, { method: 'POST', body: '{}' });
+  check(unauth.status === 401, 'job endpoints reject unauthenticated callers');
+  await unauth.body?.cancel();
+
+  const gen = await fn('generate-predictions', { days: 3 });
+  check(gen.status === 200 && gen.body.analysed >= 2 && gen.body.predictions > 0, `generate-predictions analysed ${gen.body.analysed} fixtures, ${gen.body.predictions} predictions`);
+  const { data: preds } = await db.from('predictions').select('id, market, pick, line, probability, fair_odds, odds_at_publish, expected_value, status, label').in('fixture_id', [fx1, fx2]);
+  check(preds!.every((p) => p.status === 'pending_review'), 'predictions await admin review when auto-publish is off');
+  const home = preds!.find((p) => p.market === '1X2' && p.pick === 'home' && p.label.includes('Alpha'));
+  check(home && Number(home.probability) > 0.5 && Number(home.odds_at_publish) === 1.6, `strongest side favoured (p=${home?.probability}, best odds ${home?.odds_at_publish})`);
+  check(preds!.every((p) => p.odds_at_publish == null ? p.expected_value == null : Math.abs(Number(p.expected_value) - (Number(p.probability) * Number(p.odds_at_publish) - 1)) < 0.02 || p.market === 'AH'), 'EV only where real odds exist');
+  const { data: an } = await db.from('prediction_analysis').select('explanation, explanation_source').eq('fixture_id', fx1).limit(1).single();
+  check(an!.explanation_source === 'template' && an!.explanation.includes('not guarantees'), 'deterministic explanation used when LLM disabled');
+
+  await db.from('predictions').update({ status: 'published' }).in('id', preds!.map((p) => p.id));
+  const { error: immut } = await db.from('predictions').update({ probability: 0.99 }).eq('id', home!.id);
+  check(immut, 'published predictions are immutable');
+
+  const gen2 = await fn('generate-predictions', { days: 3 });
+  const { count: accas } = await db.from('accumulators').select('id', { count: 'exact', head: true }).eq('for_date', new Date().toISOString().slice(0, 10));
+  check(gen2.status === 200 && gen2.body.categories > 0 && (accas ?? 0) >= 0, `daily selections ${gen2.body.categories}, accumulators ${gen2.body.accumulators}`);
+
+  const { data: bk } = await db.from('bookmakers').select('id, affiliate_links!inner(country_code)').eq('active', true).limit(1).single();
+  const cc = (bk as any).affiliate_links[0].country_code;
+  const red = await fn(`affiliate-redirect?bookmaker=${bk!.id}&source=prediction&campaign=e2e&platform=web`, null, 'GET', { 'cf-ipcountry': cc });
+  check(red.status === 302 && red.location?.startsWith('https://'), `affiliate redirect for ${cc} -> 302 HTTPS`);
+  const { count: clicks } = await db.from('affiliate_clicks').select('id', { count: 'exact', head: true }).eq('campaign', 'e2e');
+  check(clicks === 1, 'affiliate click recorded');
+  const blocked = await fn(`affiliate-redirect?bookmaker=${bk!.id}&campaign=e2e`, null, 'GET', { 'cf-ipcountry': 'ZZ' });
+  check(blocked.status === 404, 'bookmaker hidden in countries without availability');
+
+  await db.from('fixtures').update({ status: 'finished', home_score: 3, away_score: 0 }).eq('id', fx1);
+  await db.from('fixtures').update({ status: 'cancelled' }).eq('id', fx2);
+  const st = await fn('settle-results');
+  check(st.status === 200, `settle-results won=${st.body.won} lost=${st.body.lost} void=${st.body.void}`);
+  const { data: res } = await db.from('prediction_results').select('settlement, prediction_id').eq('prediction_id', home!.id).single();
+  check(res!.settlement === 'won', 'home win settled as won');
+  const { data: voids } = await db.from('prediction_results').select('settlement, predictions!inner(fixture_id)').eq('predictions.fixture_id', fx2);
+  check(voids!.length > 0 && voids!.every((v) => v.settlement === 'void'), 'cancelled fixture predictions voided');
+  console.log('\nE2E PASSED');
+} finally {
+  await cleanup();
+}

@@ -1,0 +1,74 @@
+// Syncs fixtures, live scores, results, statistics and team news from the configured sports provider.
+// POST { mode: 'upcoming' | 'live' | 'results' | 'team_news' | 'history', days?: number, from?: string, to?: string }
+import { adminClient } from '../_shared/supabase.ts';
+import { handler, json, requireJobAuth, HttpError } from '../_shared/http.ts';
+import { loggedFetch, recordProviderError, runJob } from '../_shared/jobs.ts';
+import { apiFootball } from '../_shared/providers/apiFootball.ts';
+import type { SportsProvider } from '../_shared/providers/types.ts';
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+
+Deno.serve(handler(async (req) => {
+  await requireJobAuth(req);
+  const db = adminClient();
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const mode: string = body.mode ?? 'upcoming';
+
+  const { data: integ } = await db.from('api_integrations').select('*').eq('key', 'api_football').single();
+  const key = Deno.env.get(integ?.config?.secret ?? 'API_FOOTBALL_KEY');
+  if (!integ?.enabled || !key) {
+    await recordProviderError(db, 'api_football', 'config', !key ? 'API key not configured' : 'integration disabled');
+    throw new HttpError(503, 'API-Football integration is not configured');
+  }
+  const provider: SportsProvider = apiFootball(key, loggedFetch(db, 'api_football'), integ.base_url ?? undefined);
+  const leagues: Array<{ league: string | number; season: string | number }> = integ.config?.leagues ?? [];
+
+  const result = await runJob(db, `sync-fixtures:${mode}`, async () => {
+    let count = 0;
+    if (mode === 'upcoming' || mode === 'history') {
+      const from = body.from ?? day(new Date(Date.now() - (mode === 'history' ? 365 : 1) * 86_400_000));
+      const to = body.to ?? day(new Date(Date.now() + (body.days ?? 7) * 86_400_000));
+      for (const l of leagues) {
+        const rows = await provider.fixtures({ league: String(l.league), season: String(l.season), from, to });
+        const { data, error } = await db.rpc('ingest_fixtures', { p_provider: 'api_football', p_sport: 'football', p_rows: rows });
+        if (error) throw error;
+        count += data ?? 0;
+      }
+    } else if (mode === 'live') {
+      const leagueIds = new Set(leagues.map((l) => String(l.league)));
+      const rows = (await provider.liveFixtures()).filter((f) => leagueIds.size === 0 || leagueIds.has(f.competition.providerId));
+      const { data, error } = await db.rpc('ingest_fixtures', { p_provider: 'api_football', p_sport: 'football', p_rows: rows });
+      if (error) throw error;
+      count = data ?? 0;
+    } else if (mode === 'results') {
+      // Fixtures that should have finished but are not yet settled in our database.
+      const { data: open } = await db.from('fixtures').select('id, provider_id')
+        .eq('provider', 'api_football').in('status', ['scheduled', 'live', 'postponed'])
+        .lt('kickoff_at', new Date(Date.now() - 105 * 60_000).toISOString())
+        .gt('kickoff_at', new Date(Date.now() - 14 * 86_400_000).toISOString()).limit(200);
+      const rows = await provider.fixturesByIds((open ?? []).map((f) => f.provider_id));
+      const { error } = await db.rpc('ingest_fixtures', { p_provider: 'api_football', p_sport: 'football', p_rows: rows });
+      if (error) throw error;
+      count = rows.length;
+      // Statistics (xG, corners, cards) for newly finished fixtures.
+      const finishedIds = rows.filter((r) => r.status === 'finished').map((r) => r.providerId);
+      const { data: finished } = await db.from('fixtures').select('id, provider_id').eq('provider', 'api_football').in('provider_id', finishedIds);
+      for (const f of finished ?? []) {
+        const stats = await provider.statistics(f.provider_id);
+        if (stats.length) await db.rpc('ingest_team_stats', { p_provider: 'api_football', p_fixture: f.id, p_rows: stats });
+      }
+    } else if (mode === 'team_news') {
+      const { data: soon } = await db.from('fixtures').select('id, provider_id').eq('provider', 'api_football').eq('status', 'scheduled')
+        .gt('kickoff_at', new Date().toISOString()).lt('kickoff_at', new Date(Date.now() + (body.hours ?? 24) * 3600_000).toISOString()).limit(body.limit ?? 30);
+      for (const f of soon ?? []) {
+        const [injuries, lineups] = await Promise.all([provider.injuries(f.provider_id), provider.lineups(f.provider_id)]);
+        await db.rpc('ingest_team_news', { p_provider: 'api_football', p_fixture: f.id, p_injuries: injuries, p_lineups: lineups.length ? lineups : null });
+        count++;
+      }
+    } else {
+      throw new HttpError(400, `unknown mode ${mode}`);
+    }
+    return { mode, count };
+  });
+  return json(result);
+}));
