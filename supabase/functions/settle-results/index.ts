@@ -13,7 +13,8 @@ Deno.serve(handler(async (req) => {
   const result = await runJob(db, 'settle-results', async () => {
     const { data: preds } = await db.from('predictions')
       .select('id, fixture_id, market, pick, line, side, fixtures!inner(id, status, home_team_id, away_team_id, home_score, away_score, ht_home, ht_away), prediction_results(prediction_id)')
-      .eq('status', 'published').in('fixtures.status', ['finished', 'cancelled', 'abandoned']).limit(2000);
+      .in('status', ['published', 'superseded']).not('published_at', 'is', null).is('prediction_results', null)
+      .in('fixtures.status', ['finished', 'cancelled', 'abandoned']).order('published_at').limit(2000);
     const none = (x: unknown) => x == null || (Array.isArray(x) && x.length === 0);
     const pending: Row[] = ((preds ?? []) as Row[]).filter((p) => none(p.prediction_results));
     const fixtureIds = [...new Set(pending.map((p: Row) => p.fixture_id))];
@@ -41,7 +42,7 @@ Deno.serve(handler(async (req) => {
     }
 
     // Accumulators: settle once every leg has a result.
-    const { data: accas } = await db.from('accumulators').select('id, accumulator_selections(prediction_id, odds), accumulator_results(accumulator_id)').eq('status', 'published').limit(500);
+    const { data: accas } = await db.from('accumulators').select('id, accumulator_selections(prediction_id, odds), accumulator_results(accumulator_id)').eq('status', 'published').is('accumulator_results', null).order('created_at').limit(500);
     let accasSettled = 0;
     for (const a of accas ?? []) {
       if (!none(a.accumulator_results)) continue;
