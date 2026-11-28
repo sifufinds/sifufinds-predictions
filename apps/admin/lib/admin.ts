@@ -12,7 +12,8 @@ export async function requireAdmin(roles?: Role[]) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   const { data } = await supabase.from('admin_users').select('role').eq('user_id', user.id).maybeSingle();
-  const role = data?.role as Role | undefined;
+  const { data: me } = await supabase.from('users').select('status').eq('id', user.id).maybeSingle();
+  const role = me?.status === 'active' ? (data?.role as Role | undefined) : undefined;
   if (!role) redirect('/login?error=This account does not have admin access');
   if (roles && !roles.includes(role)) throw new Error('Your role does not allow this action');
   return { supabase, user, role };
