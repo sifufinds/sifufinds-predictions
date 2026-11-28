@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { AccaCard } from '../../components/AccaCard';
@@ -33,7 +33,7 @@ export default function Accumulators() {
             {slip.legs.map((l) => <Text key={l.predictionId} style={[s.body, { fontSize: 13 }]} numberOfLines={1}>• {l.fixture}: {l.label}</Text>)}
             <Text style={[s.muted, { marginTop: space(1) }]}>{slip.legs.length} legs · est. odds {odds(slipOdds)} · independent probability {pct(slipProb)}</Text>
             <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(3) }}>
-              <View style={{ flex: 1 }}><Link href="/builder" asChild><Button title="Review & compare" onPress={() => {}} disabled={slip.legs.length < 2} /></Link></View>
+              <View style={{ flex: 1 }}><Button title="Review & compare" onPress={() => router.push('/builder')} disabled={slip.legs.length < 2} /></View>
               <View style={{ flex: 1 }}><Button title="Clear" variant="outline" onPress={slip.clear} /></View>
             </View>
           </>

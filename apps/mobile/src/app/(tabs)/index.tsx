@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AdSlot } from '../../components/AdSlot';
 import { Disclaimer } from '../../components/Disclaimer';
 import { PredictionCard } from '../../components/PredictionCard';
@@ -38,7 +38,7 @@ export default function Home() {
       <Text style={s.h1}>Hi {profile?.first_name ?? 'there'}</Text>
       <Text style={s.muted}>Free, data-backed predictions. Probabilities, not promises.</Text>
       <Link href="/search" asChild>
-        <Pressable style={[s.row, { backgroundColor: '#fff', borderRadius: 12, padding: space(3), marginTop: space(3), borderWidth: 1, borderColor: colors.border }]} accessibilityRole="search">
+        <Pressable style={StyleSheet.flatten([s.row, { backgroundColor: '#fff', borderRadius: 12, padding: space(3), marginTop: space(3), borderWidth: 1, borderColor: colors.border }])} accessibilityRole="search">
           <Text style={s.muted}>Search teams, players and competitions</Text>
         </Pressable>
       </Link>
