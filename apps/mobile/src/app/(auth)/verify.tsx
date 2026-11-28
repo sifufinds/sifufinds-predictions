@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Button, Card, s } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
+import { signOut } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { space } from '../../lib/theme';
 
@@ -33,7 +34,7 @@ export default function Verify() {
       <Text style={{ height: space(3) }} />
       <Button title="Resend email" variant="outline" onPress={resend} disabled={busy} />
       <Text style={{ height: space(3) }} />
-      <Button title="Use a different account" variant="outline" onPress={() => supabase.auth.signOut()} />
+      <Button title="Use a different account" variant="outline" onPress={() => signOut()} />
       {msg ? <Text style={[s.muted, { marginTop: space(4), textAlign: 'center' }]}>{msg}</Text> : null}
     </ScrollView>
   );

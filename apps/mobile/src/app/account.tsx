@@ -6,6 +6,7 @@ import { Platform, ScrollView, Text, View } from 'react-native';
 import { Button, Card, Field, s } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { confirm, notify } from '../lib/confirm';
+import { signOut } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { space } from '../lib/theme';
 
@@ -48,12 +49,12 @@ export default function Account() {
     file.create(); file.write(json);
     await Sharing.shareAsync(file.uri, { mimeType: 'application/json' });
   });
-  const signOutEverywhere = () => run('global', async () => { await supabase.auth.signOut({ scope: 'global' }); });
+  const signOutEverywhere = () => run('global', async () => { await signOut('global'); });
   const deleteAccount = () => run('delete', async () => {
     if (!(await confirm('Delete your account?', 'This permanently deletes your profile, saved predictions, accumulators and preferences. This cannot be undone.', 'Delete account'))) return;
     const { error } = await supabase.rpc('delete_my_account');
     if (error) throw error;
-    await supabase.auth.signOut({ scope: 'local' });
+    await signOut('local');
   });
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
