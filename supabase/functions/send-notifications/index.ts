@@ -75,7 +75,7 @@ Deno.serve(handler(async (req) => {
           if (bot && chat) await loggedFetch(db, 'telegram')(`https://api.telegram.org/bot${bot}/sendMessage`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ chat_id: chat, text: `${n.title}\n\n${n.body}\n\n18+ | Gamble responsibly.`, disable_web_page_preview: true }),
-          });
+          }, '/bot<redacted>/sendMessage');
         }
         await db.from('notifications').update({ status: 'sent', sent_at: new Date().toISOString(), recipients: capped.length }).eq('id', n.id);
         sent++;
