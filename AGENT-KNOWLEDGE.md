@@ -28,3 +28,6 @@ Read before significant work; append dated, specific learnings after. Categories
 - Prediction versioning: look up the latest row of ANY status (the unique index counts rejected/superseded); only pending/approved rows are updated in place.
 - Job claim pattern: `update(...).eq('status','scheduled').select('id')` and skip when nothing was claimed, so overlapping manual/cron runs never double-send.
 - Scripts take passwords from env vars (ADMIN_PASSWORD), never argv.
+
+### 2026-11-28 — Email confirmation callback
+- `apps/mobile/src/app/auth/callback.tsx` must never `setSession` from tokens in an incoming link (an unsolicited link would silently switch the signed-in account). The link already confirmed the email server-side; show "confirmed" or the link's `error_description`, then send the user to sign-in. Sign-in offers `supabase.auth.resend({type:'signup'})` when the error is "Email not confirmed".
