@@ -1,11 +1,10 @@
 'use server';
-import { EDITOR_ROLES, check, run, str } from '@/lib/admin';
+import { EDITOR_ROLES, check, run } from '@/lib/admin';
 
 const NEXT: Record<string, string[]> = { approved: ['pending_review'], published: ['pending_review', 'approved'], rejected: ['pending_review', 'approved'], superseded: ['published'] };
 
-export async function setPredictionStatus(form: FormData) {
+export async function setPredictionStatus(status: string, form: FormData) {
   const ids = form.getAll('id').map(String).filter(Boolean);
-  const status = str(form, 'status')!;
   await run('/predictions', EDITOR_ROLES, async ({ supabase, user }) => {
     if (!NEXT[status]) throw new Error('Unknown status');
     if (!ids.length) throw new Error('Select at least one prediction');

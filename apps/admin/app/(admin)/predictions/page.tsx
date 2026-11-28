@@ -30,7 +30,7 @@ export default async function Predictions({ searchParams }: { searchParams: Prom
           <Field label="Market" name="market" defaultValue={sp.market} placeholder="e.g. 1X2, OU" />
         </Filters>
         {error ? <p className="text-sm text-red-600">{error.message}</p> : null}
-        <form id="bulk" action={setPredictionStatus} />
+        <form id="bulk" />
         <Table head={[canEdit ? 'Select' : '', 'Fixture', 'Selection', 'Model prob.', 'Fair', 'Best odds', 'EV', 'Confidence', 'Data', 'Status', 'Result']} empty="No predictions match. Predictions appear after provider data is synced and the generator runs.">
           {rows.map((p) => {
             const f = one(p.fixtures as unknown as { kickoff_at: string; home: Team; away: Team; competitions: { name: string } });
@@ -54,10 +54,10 @@ export default async function Predictions({ searchParams }: { searchParams: Prom
         {canEdit ? (
           <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4">
             <span className="self-center text-sm text-gray-500">With selected:</span>
-            <button form="bulk" name="status" value="published" className="cursor-pointer rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Publish</button>
-            <button form="bulk" name="status" value="approved" className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold hover:bg-gray-50">Approve</button>
-            <button form="bulk" name="status" value="rejected" className="cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700">Reject</button>
-            <button form="bulk" name="status" value="superseded" className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold hover:bg-gray-50">Withdraw (supersede)</button>
+            <button form="bulk" formAction={setPredictionStatus.bind(null, 'published')} className="cursor-pointer rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Publish</button>
+            <button form="bulk" formAction={setPredictionStatus.bind(null, 'approved')} className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold hover:bg-gray-50">Approve</button>
+            <button form="bulk" formAction={setPredictionStatus.bind(null, 'rejected')} className="cursor-pointer rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700">Reject</button>
+            <button form="bulk" formAction={setPredictionStatus.bind(null, 'superseded')} className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold hover:bg-gray-50">Withdraw (supersede)</button>
           </div>
         ) : <p className="mt-4 text-xs text-gray-400">Your role is read-only for predictions.</p>}
         <Pager page={page} hasMore={(data ?? []).length > PAGE} sp={sp} />
