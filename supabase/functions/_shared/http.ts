@@ -31,6 +31,8 @@ export async function requireVerifiedUser(req: Request) {
   const { data } = await userClient(req).auth.getUser();
   if (!data.user) throw new HttpError(401, 'unauthorised');
   if (!data.user.email_confirmed_at) throw new HttpError(403, 'email not verified');
+  const { data: active } = await userClient(req).rpc('is_active_user');
+  if (active !== true) throw new HttpError(403, 'account is not active or profile is incomplete');
   return data.user;
 }
 

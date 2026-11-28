@@ -101,19 +101,39 @@ try {
   const cc = (bk as any).affiliate_links[0].country_code;
   const { data: legless } = await db.from('accumulators').select('id, accumulator_selections(id)').eq('for_date', new Date().toISOString().slice(0, 10));
   check(legless!.every((a) => a.accumulator_selections.length >= 2), 'every generated accumulator has its legs stored');
-  const red = await fn(`affiliate-redirect?bookmaker=${bk!.id}&source=prediction&campaign=e2e&platform=web`, null, 'GET', { 'cf-ipcountry': cc });
-  check(red.status === 302 && red.location?.startsWith('https://'), `affiliate redirect for ${cc} -> 302 HTTPS`);
+  const anon = await fn(`affiliate-redirect?bookmaker=${bk!.id}&campaign=e2e`, null, 'GET', { Authorization: '', 'cf-ipcountry': cc, 'x-country-code': cc });
+  check(anon.status === 401, 'anonymous redirect rejected; request country headers are not trusted');
+  const { data: avail } = await db.from('bookmaker_countries').select('country_code').eq('bookmaker_id', bk!.id);
+  const { data: allCc } = await db.from('countries').select('code');
+  const other = allCc!.map((c) => c.code).find((c) => !avail!.some((a) => a.country_code === c))!;
+  const tokenFor = async (country: string) => {
+    const email = `e2e-${country.toLowerCase()}-${Date.now()}@example.test`;
+    await db.auth.admin.createUser({ email, password: 'e2e-Passw0rd', email_confirm: true,
+      user_metadata: { first_name: 'E2E', last_name: 'Click', date_of_birth: '1990-01-01', country_code: country, terms_accepted: true } });
+    const c = createClient(URL_, KEY, { auth: { persistSession: false } });
+    return (await c.auth.signInWithPassword({ email, password: 'e2e-Passw0rd' })).data.session!.access_token;
+  };
+  const red = await fn('affiliate-redirect', { bookmaker: bk!.id, source: 'prediction', campaign: 'e2e', platform: 'web' }, 'POST', { Authorization: `Bearer ${await tokenFor(cc)}` });
+  check(red.status === 200 && red.body.url?.startsWith('https://'), `affiliate redirect for profile country ${cc} -> HTTPS`);
   const { count: clicks } = await db.from('affiliate_clicks').select('id', { count: 'exact', head: true }).eq('campaign', 'e2e');
   check(clicks === 1, 'affiliate click recorded');
-  const blocked = await fn(`affiliate-redirect?bookmaker=${bk!.id}&campaign=e2e`, null, 'GET', { 'cf-ipcountry': 'ZZ' });
-  check(blocked.status === 404, 'bookmaker hidden in countries without availability');
+  const blocked = await fn('affiliate-redirect', { bookmaker: bk!.id, campaign: 'e2e' }, 'POST', { Authorization: `Bearer ${await tokenFor(other)}` });
+  check(blocked.status === 404, `bookmaker hidden in ${other} (no availability)`);
+  const { data: noProf } = await db.auth.admin.createUser({ email: `e2e-noprofile-${Date.now()}@example.test`, password: 'e2e-Passw0rd', email_confirm: true });
+  const { data: isActive } = await createClient(URL_, KEY, { auth: { persistSession: false } }).auth.signInWithPassword({ email: noProf.user!.email!, password: 'e2e-Passw0rd' })
+    .then(async (s) => createClient(URL_, KEY, { global: { headers: { Authorization: `Bearer ${s.data.session!.access_token}` } }, auth: { persistSession: false } }).rpc('is_active_user'));
+  check(isActive === false, 'verified account without age/terms profile is not eligible');
 
   await db.from('fixtures').update({ status: 'finished', home_score: 3, away_score: 0 }).eq('id', fx1);
   await db.from('fixtures').update({ status: 'cancelled' }).eq('id', fx2);
+  const old = preds!.find((p) => p.id !== home!.id)!;
+  await db.from('predictions').update({ status: 'superseded' }).eq('id', old.id);
   const st = await fn('settle-results');
   check(st.status === 200, `settle-results won=${st.body.won} lost=${st.body.lost} void=${st.body.void}`);
   const { data: res } = await db.from('prediction_results').select('settlement, prediction_id').eq('prediction_id', home!.id).single();
   check(res!.settlement === 'won', 'home win settled as won');
+  const { data: oldRes } = await db.from('prediction_results').select('settlement').eq('prediction_id', old.id).maybeSingle();
+  check(oldRes, 'superseded (previously published) prediction is still settled');
   const { data: voids } = await db.from('prediction_results').select('settlement, predictions!inner(fixture_id)').eq('predictions.fixture_id', fx2);
   check(voids!.length > 0 && voids!.every((v) => v.settlement === 'void'), 'cancelled fixture predictions voided');
   const { data: nu, error: nuErr } = await db.auth.admin.createUser({

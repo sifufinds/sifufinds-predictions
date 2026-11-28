@@ -1,8 +1,9 @@
 // Records an affiliate click and redirects to the country-appropriate affiliate URL.
+// Requires a signed-in, active account; eligibility uses the verified profile country only.
 // GET  ?bookmaker=<uuid>&source=<type>&source_id=<uuid>&campaign=<text>&platform=web  -> 302
-// POST { bookmaker, source, source_id, campaign, platform } with user JWT -> { url }
+// POST { bookmaker, source, source_id, campaign, platform } -> { url }
 import { adminClient } from '../_shared/supabase.ts';
-import { cors, handler, json, HttpError } from '../_shared/http.ts';
+import { cors, handler, json, HttpError, requireVerifiedUser } from '../_shared/http.ts';
 
 const SOURCES = new Set(['prediction', 'accumulator', 'odds_comparison', 'bookmaker_page', 'offer', 'advertisement', 'telegram', 'other']);
 const uuid = /^[0-9a-f-]{36}$/i;
@@ -21,18 +22,10 @@ Deno.serve(handler(async (req) => {
   if (!uuid.test(bookmaker)) throw new HttpError(400, 'invalid bookmaker');
   const db = adminClient();
 
-  let userId: string | null = null, country: string | null = null;
-  const auth = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-  if (auth) {
-    const { data } = await db.auth.getUser(auth);
-    if (data.user) {
-      userId = data.user.id;
-      const { data: prof } = await db.from('user_profiles').select('country_code').eq('user_id', userId).maybeSingle();
-      country = prof?.country_code ?? null;
-    }
-  }
-  country ??= (req.headers.get('cf-ipcountry') ?? req.headers.get('x-country-code') ?? '').toUpperCase().slice(0, 2) || null;
-  if (!country) throw new HttpError(400, 'country could not be determined');
+  const userId = (await requireVerifiedUser(req)).id;
+  const { data: prof } = await db.from('user_profiles').select('country_code').eq('user_id', userId).maybeSingle();
+  const country: string | null = prof?.country_code ?? null;
+  if (!country) throw new HttpError(400, 'Set your country in your profile to see bookmakers');
 
   const { data: link } = await db.rpc('resolve_affiliate_link', { p_bookmaker: bookmaker, p_country: country, p_campaign: p.campaign ?? null }).maybeSingle();
   // deno-lint-ignore no-explicit-any
