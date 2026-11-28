@@ -414,3 +414,20 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# Job functions authenticate themselves (x-cron-secret, service role, or an admin JWT checked in requireJobAuth),
+# so pg_cron calls without a user JWT must reach them.
+[functions.sync-fixtures]
+verify_jwt = false
+
+[functions.sync-odds]
+verify_jwt = false
+
+[functions.generate-predictions]
+verify_jwt = false
+
+[functions.settle-results]
+verify_jwt = false
+
+[functions.send-notifications]
+verify_jwt = false
