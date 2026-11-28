@@ -22,10 +22,13 @@ export async function setNotificationStatus(form: FormData) {
     if (!['scheduled', 'cancelled'].includes(status)) throw new Error('Invalid status');
     const from = status === 'scheduled' ? ['draft'] : ['draft', 'scheduled'];
     const patch: Record<string, unknown> = { status };
-    if (status === 'scheduled') patch.scheduled_at = new Date().toISOString();
+    if (status === 'scheduled') {
+      const cur = check(await supabase.from('notifications').select('scheduled_at').eq('id', str(form, 'id')!).single());
+      if (!cur.scheduled_at || Date.parse(cur.scheduled_at) < Date.now()) patch.scheduled_at = new Date().toISOString();
+    }
     const rows = check(await supabase.from('notifications').update(patch).eq('id', str(form, 'id')!).in('status', from).select('id'));
     if (!rows?.length) throw new Error('Notification is no longer editable');
-    return status === 'scheduled' ? 'Scheduled for the next send run' : 'Cancelled';
+    return status === 'scheduled' ? 'Scheduled' : 'Cancelled';
   });
 }
 
