@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
@@ -11,10 +12,18 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resent, setResent] = useState(false);
+  const resend = async () => {
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: Linking.createURL('/auth/callback') } });
+    if (error) setError(error.message); else setResent(true);
+  };
   const submit = async () => {
     setBusy(true); setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
+    setUnconfirmed(error?.message === 'Email not confirmed');
+    setResent(false);
     if (error) setError(error.message === 'Email not confirmed' ? 'Please verify your email first. Check your inbox for the link.' : error.message);
   };
   return (
@@ -28,6 +37,9 @@ export default function SignIn() {
         <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" error={error} />
         <Button title="Sign in" onPress={submit} loading={busy} disabled={!email || !password} />
         <View style={{ alignItems: 'center', marginTop: space(4), gap: space(3) }}>
+          {unconfirmed && (resent
+            ? <Text style={s.muted}>New verification link sent to {email.trim()}.</Text>
+            : <Text style={s.link} onPress={resend} accessibilityRole="button">Resend verification email</Text>)}
           <Link href="/forgot" style={s.link}>Forgot password?</Link>
           <Text style={s.body}>New to SifuFinds? <Link href="/sign-up" style={s.link}>Create a free account</Link></Text>
         </View>
