@@ -129,7 +129,7 @@ Deno.serve(handler(async (req) => {
     // Daily categories and accumulators from currently published predictions in the next 36 hours.
     const today = new Date().toISOString().slice(0, 10);
     const { data: live } = await db.from('predictions')
-      .select('id, market, probability, odds_at_publish, data_quality, push_probability, rank_score, label, fixture_id, bookmaker_at_publish, fixtures!inner(competition_id, kickoff_at), sports!inner(key)')
+      .select('id, market, pick, line, side, probability, odds_at_publish, data_quality, push_probability, rank_score, label, fixture_id, bookmaker_at_publish, fixtures!inner(competition_id, kickoff_at), sports!inner(key)')
       .eq('status', 'published').gt('fixtures.kickoff_at', new Date().toISOString()).lt('fixtures.kickoff_at', new Date(Date.now() + 36 * 3600_000).toISOString());
     const rankable = (live ?? []).map((p: Db) => ({ id: p.id, market: p.market, probability: Number(p.probability), odds: p.odds_at_publish ? Number(p.odds_at_publish) : null, dataQuality: Number(p.data_quality), calibrationReliability: 1, pushProbability: Number(p.push_probability) }));
     const cats = categorise(rankable, 20);
@@ -149,11 +149,12 @@ Deno.serve(handler(async (req) => {
         expected_value: a.expectedValue != null ? +a.expectedValue.toFixed(5) : null, data_quality: a.dataQuality, correlations: a.correlations, for_date: today, status: 'published',
         research_summary: `${a.legs.length} selections, combined odds ${a.combinedOdds?.toFixed(2)}, estimated probability ${(a.probability * 100).toFixed(1)}% (independent ${(a.independentProbability * 100).toFixed(1)}%). ${a.correlations.length ? `Correlation adjustments applied: ${a.correlations.map((c) => c.reason).join('; ')}.` : 'No correlated legs.'}`,
       }).select('id').single();
-      if (error) return;
-      await db.from('accumulator_selections').insert(a.legs.map((l, i) => {
+      if (error) throw error;
+      const { error: legErr } = await db.from('accumulator_selections').insert(a.legs.map((l, i) => {
         const src = (live ?? []).find((p: Db) => p.id === l.id);
-        return { accumulator_id: acc.id, prediction_id: l.id, fixture_id: l.fixtureId, market: l.market, label: l.label, odds: l.odds, bookmaker_id: src?.bookmaker_at_publish ?? null, probability: l.probability, position: i + 1 };
+        return { accumulator_id: acc.id, prediction_id: l.id, fixture_id: l.fixtureId, market: l.market, pick: src!.pick, line: src!.line, side: src!.side, label: l.label, odds: l.odds, bookmaker_id: src!.bookmaker_at_publish ?? null, probability: l.probability, position: i + 1 };
       }));
+      if (legErr) { await db.from('accumulators').delete().eq('id', acc.id); throw legErr; }
       accas++;
     };
     const { count: existingDaily } = await db.from('accumulators').select('id', { count: 'exact', head: true }).eq('kind', 'daily').eq('for_date', today);

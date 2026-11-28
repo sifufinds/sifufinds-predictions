@@ -54,7 +54,11 @@ Deno.serve(handler(async (req) => {
       expected_value: evaluation.expectedValue != null ? +evaluation.expectedValue.toFixed(5) : null, data_quality: evaluation.dataQuality, correlations: evaluation.correlations, status: 'published',
     }).select('id').single();
     if (error) throw error;
-    await db.from('accumulator_selections').insert(legs.map((l, i) => ({ accumulator_id: acc.id, prediction_id: l.id, fixture_id: l.fixtureId, market: l.market, label: l.label, odds: l.odds, bookmaker_id: l.bookmaker, probability: l.probability, position: i + 1 })));
+    const { error: legErr } = await db.from('accumulator_selections').insert(legs.map((l, i) => {
+      const p = preds!.find((x: Row) => x.id === l.id);
+      return { accumulator_id: acc.id, prediction_id: l.id, fixture_id: l.fixtureId, market: l.market, pick: p!.pick, line: p!.line, side: p!.side, label: l.label, odds: l.odds, bookmaker_id: l.bookmaker, probability: l.probability, position: i + 1 };
+    }));
+    if (legErr) { await db.from('accumulators').delete().eq('id', acc.id); throw legErr; }
     saved = acc.id;
   }
   return json({ evaluation, legs, comparison, saved_id: saved, odds_note: 'Prices are the latest received from bookmakers via our odds provider and may be delayed.' });

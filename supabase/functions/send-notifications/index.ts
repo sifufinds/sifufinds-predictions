@@ -26,10 +26,12 @@ Deno.serve(handler(async (req) => {
       try {
         const aud = n.audience ?? {};
         const pref = aud.pref ?? PREF_BY_CATEGORY[n.category];
-        let q = db.from('user_preferences').select('user_id, timezone, quiet_hours_start, quiet_hours_end, user_profiles!inner(country_code), users!inner(status, email_verified)')
-          .eq('users.status', 'active').eq('users.email_verified', true);
+        const byCountry = !!aud.countries?.length;
+        let q = db.from('user_preferences')
+          .select(`user_id, timezone, quiet_hours_start, quiet_hours_end, users!inner(status, email_verified_at${byCountry ? ', user_profiles!inner(country_code)' : ''})`)
+          .eq('users.status', 'active').not('users.email_verified_at', 'is', null);
         if (pref) q = q.eq(pref, true);
-        if (aud.countries?.length) q = q.in('user_profiles.country_code', aud.countries);
+        if (byCountry) q = q.in('users.user_profiles.country_code', aud.countries);
         if (aud.user_ids?.length) q = q.in('user_id', aud.user_ids);
         const { data: users, error } = await q.limit(50_000);
         if (error) throw error;

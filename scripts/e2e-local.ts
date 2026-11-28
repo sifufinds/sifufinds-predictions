@@ -48,7 +48,9 @@ async function cleanup() {
     delete from public.competitions where provider_refs ? '${P}';
     delete from public.teams where provider_refs ? '${P}';
     delete from public.affiliate_clicks where campaign = 'e2e';
-    delete from public.bookmakers where slug like 'e2e-test-%';`;
+    delete from public.bookmakers where slug like 'e2e-test-%';
+    delete from public.notifications where title like 'E2E %';
+    delete from auth.users where email like 'e2e-%@example.test';`;
   const out = await new Deno.Command('docker', { args: ['exec', '-i', Deno.env.get('SUPABASE_DB_CONTAINER') ?? 'supabase_db_sifufinds-predictions', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', '-c', sql] }).output();
   if (!out.success) throw new Error(new TextDecoder().decode(out.stderr));
 }
@@ -93,10 +95,12 @@ try {
 
   const gen2 = await fn('generate-predictions', { days: 3 });
   const { count: accas } = await db.from('accumulators').select('id', { count: 'exact', head: true }).eq('for_date', new Date().toISOString().slice(0, 10));
-  check(gen2.status === 200 && gen2.body.categories > 0 && (accas ?? 0) >= 0, `daily selections ${gen2.body.categories}, accumulators ${gen2.body.accumulators}`);
+  check(gen2.status === 200 && gen2.body.categories > 0 && (accas ?? 0) > 0 && gen2.body.accumulators === accas, `daily selections ${gen2.body.categories}, accumulators ${gen2.body.accumulators}`);
 
   const { data: bk } = await db.from('bookmakers').select('id, affiliate_links!inner(country_code)').eq('active', true).limit(1).single();
   const cc = (bk as any).affiliate_links[0].country_code;
+  const { data: legless } = await db.from('accumulators').select('id, accumulator_selections(id)').eq('for_date', new Date().toISOString().slice(0, 10));
+  check(legless!.every((a) => a.accumulator_selections.length >= 2), 'every generated accumulator has its legs stored');
   const red = await fn(`affiliate-redirect?bookmaker=${bk!.id}&source=prediction&campaign=e2e&platform=web`, null, 'GET', { 'cf-ipcountry': cc });
   check(red.status === 302 && red.location?.startsWith('https://'), `affiliate redirect for ${cc} -> 302 HTTPS`);
   const { count: clicks } = await db.from('affiliate_clicks').select('id', { count: 'exact', head: true }).eq('campaign', 'e2e');
@@ -112,6 +116,16 @@ try {
   check(res!.settlement === 'won', 'home win settled as won');
   const { data: voids } = await db.from('prediction_results').select('settlement, predictions!inner(fixture_id)').eq('predictions.fixture_id', fx2);
   check(voids!.length > 0 && voids!.every((v) => v.settlement === 'void'), 'cancelled fixture predictions voided');
+  const { data: nu, error: nuErr } = await db.auth.admin.createUser({
+    email: `e2e-${Date.now()}@example.test`, password: 'e2e-Passw0rd', email_confirm: true,
+    user_metadata: { first_name: 'E2E', last_name: 'User', date_of_birth: '1990-01-01', country_code: 'NG', terms_accepted: true },
+  });
+  check(!nuErr && nu.user, 'verified test user created with profile metadata');
+  const { data: note } = await db.from('notifications').insert({ category: 'announcement', title: 'E2E notice', body: 'E2E body', audience: { countries: ['NG'], user_ids: [nu.user!.id] }, status: 'scheduled', scheduled_at: new Date().toISOString() }).select('id').single();
+  const sn = await fn('send-notifications');
+  check(sn.status === 200, `send-notifications sent=${sn.body.sent}`);
+  const { data: sentNote } = await db.from('notifications').select('status, recipients, error').eq('id', note!.id).single();
+  check(sentNote!.status === 'sent' && sentNote!.recipients === 1, `country-targeted notification delivered to 1 recipient (${sentNote!.status}${sentNote!.error ? `: ${sentNote!.error}` : ''})`);
   console.log('\nE2E PASSED');
 } finally {
   await cleanup();
