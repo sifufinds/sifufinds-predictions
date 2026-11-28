@@ -31,7 +31,8 @@ export async function requireJobAuth(req: Request, adminRoles = ['super_admin', 
   const { data } = await userClient(req).auth.getUser();
   if (!data.user) throw new HttpError(401, 'unauthorised');
   const { data: admin } = await adminClient().from('admin_users').select('role').eq('user_id', data.user.id).maybeSingle();
-  if (!admin || !adminRoles.includes(admin.role)) throw new HttpError(403, 'forbidden');
+  const { data: me } = await adminClient().from('users').select('status').eq('id', data.user.id).maybeSingle();
+  if (!admin || !adminRoles.includes(admin.role) || me?.status !== 'active') throw new HttpError(403, 'forbidden');
   return { actor: data.user.id };
 }
 
