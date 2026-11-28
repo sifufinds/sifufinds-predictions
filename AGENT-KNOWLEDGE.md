@@ -20,3 +20,11 @@ Read before significant work; append dated, specific learnings after. Categories
 - **Admin dashboard (apps/admin)**: Supabase SSR cookies + middleware; queries run with the admin's JWT so RLS and `is_admin()` stay authoritative. No service-role key in the admin. Server actions go through `run(path, roles, fn)` in `lib/admin.ts`. Provider secrets live in Supabase secrets; integration config JSON rejects secret-looking keys.
 - **Push tokens**: register via `register_push_token` RPC (moves the token to the current account); `signOut()` in `apps/mobile/src/lib/push.ts` deletes the device token first.
 - **Local setup**: `scripts/create-admin.ts <email> <role> [password]` grants an admin role. `E2E_KEEP=1 deno run -A --node-modules-dir=none scripts/e2e-local.ts` leaves labelled synthetic `e2e_test` rows for local UI checks (never production).
+
+## 2026-11-28 — Review round 2 learnings
+- Never let admin-editable config pick an env-var name or an unvalidated provider URL: a WRITE_ROLES admin could point `config.secret` at SUPABASE_SERVICE_ROLE_KEY and `base_url` at their own host. Fix: fixed env names per provider + `providerBase(url, hosts)` (HTTPS + host allowlist) in `_shared/http.ts`.
+- `is_admin()`/`admin_role()` must join `public.users` and require `status='active'`; `requireAdmin` checks the same, otherwise suspending an admin does nothing.
+- Profile `country_code` drives gambling eligibility: `user_profiles_country_lock` trigger blocks non-admin changes once set.
+- Prediction versioning: look up the latest row of ANY status (the unique index counts rejected/superseded); only pending/approved rows are updated in place.
+- Job claim pattern: `update(...).eq('status','scheduled').select('id')` and skip when nothing was claimed, so overlapping manual/cron runs never double-send.
+- Scripts take passwords from env vars (ADMIN_PASSWORD), never argv.
