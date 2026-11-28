@@ -89,7 +89,9 @@ try {
   const { data: an } = await db.from('prediction_analysis').select('explanation, explanation_source').eq('fixture_id', fx1).limit(1).single();
   check(an!.explanation_source === 'template' && an!.explanation.includes('not guarantees'), 'deterministic explanation used when LLM disabled');
 
-  await db.from('predictions').update({ status: 'published' }).in('id', preds!.map((p) => p.id));
+  const rejected = preds!.filter((p) => p.id !== home!.id).at(-1)!;
+  await db.from('predictions').update({ status: 'rejected' }).eq('id', rejected.id);
+  await db.from('predictions').update({ status: 'published' }).in('id', preds!.filter((p) => p.id !== rejected.id).map((p) => p.id));
   const { error: immut } = await db.from('predictions').update({ probability: 0.99 }).eq('id', home!.id);
   check(immut, 'published predictions are immutable');
 
@@ -113,7 +115,12 @@ try {
     const c = createClient(URL_, KEY, { auth: { persistSession: false } });
     return (await c.auth.signInWithPassword({ email, password: 'e2e-Passw0rd' })).data.session!.access_token;
   };
-  const red = await fn('affiliate-redirect', { bookmaker: bk!.id, source: 'prediction', campaign: 'e2e', platform: 'web' }, 'POST', { Authorization: `Bearer ${await tokenFor(cc)}` });
+  const ccToken = await tokenFor(cc);
+  const asUser = createClient(URL_, KEY, { global: { headers: { Authorization: `Bearer ${ccToken}` } }, auth: { persistSession: false } });
+  const { data: me } = await asUser.auth.getUser(ccToken);
+  const { error: lockErr } = await asUser.from('user_profiles').update({ country_code: other }).eq('user_id', me.user!.id);
+  check(lockErr?.message.includes('Country cannot be changed'), 'users cannot change their eligibility country');
+  const red = await fn('affiliate-redirect', { bookmaker: bk!.id, source: 'prediction', campaign: 'e2e', platform: 'web' }, 'POST', { Authorization: `Bearer ${ccToken}` });
   check(red.status === 200 && red.body.url?.startsWith('https://'), `affiliate redirect for profile country ${cc} -> HTTPS`);
   const { count: clicks } = await db.from('affiliate_clicks').select('id', { count: 'exact', head: true }).eq('campaign', 'e2e');
   check(clicks === 1, 'affiliate click recorded');
@@ -126,7 +133,7 @@ try {
 
   await db.from('fixtures').update({ status: 'finished', home_score: 3, away_score: 0 }).eq('id', fx1);
   await db.from('fixtures').update({ status: 'cancelled' }).eq('id', fx2);
-  const old = preds!.find((p) => p.id !== home!.id)!;
+  const old = preds!.find((p) => p.id !== home!.id && p.id !== rejected.id)!;
   await db.from('predictions').update({ status: 'superseded' }).eq('id', old.id);
   const st = await fn('settle-results');
   check(st.status === 200, `settle-results won=${st.body.won} lost=${st.body.lost} void=${st.body.void}`);
