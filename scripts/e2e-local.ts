@@ -1,7 +1,7 @@
 // End-to-end check of the Edge Function pipeline against a LOCAL Supabase stack only.
 // Creates clearly-labelled synthetic test rows under provider 'e2e_test', exercises ingest -> predictions ->
 // accumulators -> affiliate redirect -> settlement, then deletes everything it created.
-// Run: deno run -A scripts/e2e-local.ts   (requires `supabase start` and `supabase functions serve`)
+// Run: deno run -A scripts/e2e-local.ts   (requires `supabase start` and `supabase functions serve`; E2E_KEEP=1 skips the final purge)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const URL_ = Deno.env.get('SUPABASE_URL') ?? 'http://127.0.0.1:54321';
@@ -128,5 +128,6 @@ try {
   check(sentNote!.status === 'sent' && sentNote!.recipients === 1, `country-targeted notification delivered to 1 recipient (${sentNote!.status}${sentNote!.error ? `: ${sentNote!.error}` : ''})`);
   console.log('\nE2E PASSED');
 } finally {
-  await cleanup();
+  // E2E_KEEP=1 leaves the labelled synthetic rows in place for local admin/mobile UI checks.
+  if (Deno.env.get('E2E_KEEP') !== '1') await cleanup();
 }

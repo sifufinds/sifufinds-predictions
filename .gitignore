@@ -13,3 +13,4 @@ android/
 ios/
 web-build/
 .DS_Store
+/deno.lock
