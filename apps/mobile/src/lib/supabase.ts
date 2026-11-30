@@ -7,7 +7,10 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) throw new Error('EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be set');
 
 export const supabase = createClient(url, key, {
-  auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: Platform.OS === 'web' },
+  auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: Platform.OS === 'web',
+    // Native email links carry a one-time code that only this install (holding the PKCE verifier) can redeem,
+    // so another app registered for the sifufinds:// scheme cannot use an intercepted link.
+    flowType: Platform.OS === 'web' ? 'implicit' : 'pkce' },
 });
 
 if (Platform.OS !== 'web') {
