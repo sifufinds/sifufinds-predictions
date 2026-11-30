@@ -39,3 +39,10 @@ Read before significant work; append dated, specific learnings after. Categories
 - Local check: 17 leagues → 2259 history fixtures in ~6 s, 31 fixtures priced (217 prices), 32 fixtures analysed into 800 predictions.
 - Sign-up requires `phone` (E.164) in auth metadata — `handle_new_auth_user` raises `Mobile number is required`; `telegram_username` optional. `marketing_consent_at` is stamped/cleared by trigger. Admin `/users/export` CSV only includes active, verified, opted-in users (formula-injection guarded).
 - Local `supabase functions serve` must run with `--env-file supabase/functions/.env.local`; without it jobs reject the cron secret with 401. Node is under `~/.nvm/versions/node/v22.23.5/bin` (not on PATH after VM restore).
+
+## 2026-11-30 — ESPN scores, provider switches, consent stamp (review round)
+- ESPN scoreboard competitors carry NO `linescores`; only `summary?event=` has period scores. So half-time and the 90-minute split of extra-time finals (`STATUS_FINAL_AET`/`_PEN`, `period > 2`; `score` includes extra time) must come from the results sync. `normaliseEspnEvent` returns null scores for an extra-time final without period scores; `settle-results` skips finished fixtures with null scores.
+- `ingest_fixtures` now `coalesce`s scores/half-time (migration 014): a feed omitting a score must never erase one already known.
+- `sync-fixtures` results mode loops over every usable provider (enabled + key) and re-fetches finals from the last 3 days missing a score or half-time, so a provider switch doesn't strand published predictions on old-provider fixtures.
+- `stamp_marketing_consent` fires on every insert/update and keeps the old timestamp unless consent flips (users could otherwise backdate it); EXECUTE revoked from public/anon/authenticated (migration 015).
+- Edge function serve hot-reloads on file edits; a request mid-reload returns "invalid response was received from the upstream server" — just retry.
