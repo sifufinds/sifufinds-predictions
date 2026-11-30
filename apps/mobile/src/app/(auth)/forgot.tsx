@@ -2,7 +2,7 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Button, Field, s } from '../../components/ui';
-import { supabase } from '../../lib/supabase';
+import { requestPasswordReset } from '../../lib/supabase';
 import { space } from '../../lib/theme';
 
 export default function Forgot() {
@@ -11,7 +11,7 @@ export default function Forgot() {
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setBusy(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: Linking.createURL('/reset-password') });
+    const { error } = await requestPasswordReset(email.trim(), Linking.createURL('/reset-password'));
     setBusy(false);
     setMsg(error ? error.message : 'If an account exists for that email, a reset link is on its way.');
   };
