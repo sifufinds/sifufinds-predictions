@@ -20,6 +20,9 @@ Deno.serve(handler(async (req) => {
   const af = integs?.find((i) => i.key === 'api_football');
   const es = integs?.find((i) => i.key === 'espn');
   const key = Deno.env.get('API_FOOTBALL_KEY');
+  const usable = new Map<string, SportsProvider>();
+  if (af && key) usable.set('api_football', apiFootball(key, loggedFetch(db, 'api_football'), providerBase(af.base_url, ['v3.football.api-sports.io'])));
+  if (es) usable.set('espn', espn(loggedFetch(db, 'espn'), (es.config?.leagues ?? []).map((l: { league: string }) => String(l.league)), providerBase(es.base_url, ['site.api.espn.com']) ?? ESPN_BASE));
   const integ = af && key ? af : es;
   if (!integ) {
     await recordProviderError(db, 'espn', 'config', 'no sports provider enabled');
@@ -27,9 +30,7 @@ Deno.serve(handler(async (req) => {
   }
   const P = integ.key as string;
   const leagues: Array<{ league: string | number; season?: string | number }> = integ.config?.leagues ?? [];
-  const provider: SportsProvider = P === 'api_football'
-    ? apiFootball(key!, loggedFetch(db, P), providerBase(integ.base_url, ['v3.football.api-sports.io']))
-    : espn(loggedFetch(db, P), leagues.map((l) => String(l.league)), providerBase(integ.base_url, ['site.api.espn.com']) ?? ESPN_BASE);
+  const provider = usable.get(P)!;
 
   const result = await runJob(db, `sync-fixtures:${mode}`, async () => {
     let count = 0;
@@ -49,21 +50,29 @@ Deno.serve(handler(async (req) => {
       if (error) throw error;
       count = data ?? 0;
     } else if (mode === 'results') {
-      // Fixtures that should have finished but are not yet settled in our database.
-      const { data: open } = await db.from('fixtures').select('id, provider_id')
-        .eq('provider', P).in('status', ['scheduled', 'live', 'postponed'])
-        .lt('kickoff_at', new Date(Date.now() - 105 * 60_000).toISOString())
-        .gt('kickoff_at', new Date(Date.now() - 14 * 86_400_000).toISOString()).limit(200);
-      const rows = await provider.fixturesByIds((open ?? []).map((f) => f.provider_id));
-      const { error } = await db.rpc('ingest_fixtures', { p_provider: P, p_sport: 'football', p_rows: rows });
-      if (error) throw error;
-      count = rows.length;
-      // Statistics (xG, corners, cards) for newly finished fixtures.
-      const finishedIds = rows.filter((r) => r.status === 'finished').map((r) => r.providerId);
-      const { data: finished } = await db.from('fixtures').select('id, provider_id').eq('provider', P).in('provider_id', finishedIds);
-      for (const f of finished ?? []) {
-        const stats = await provider.statistics(f.provider_id);
-        if (stats.length) await db.rpc('ingest_team_stats', { p_provider: P, p_fixture: f.id, p_rows: stats });
+      // Every enabled provider, so fixtures imported before a provider switch still get their results.
+      for (const [prov, client] of usable) {
+        // Fixtures that should have finished but are not settled here, plus recent finals still missing a score or half-time split.
+        const [{ data: open }, { data: partial }] = await Promise.all([
+          db.from('fixtures').select('provider_id').eq('provider', prov).in('status', ['scheduled', 'live', 'postponed'])
+            .lt('kickoff_at', new Date(Date.now() - 105 * 60_000).toISOString())
+            .gt('kickoff_at', new Date(Date.now() - 14 * 86_400_000).toISOString()).limit(200),
+          db.from('fixtures').select('provider_id').eq('provider', prov).eq('status', 'finished').or('home_score.is.null,ht_home.is.null')
+            .gt('kickoff_at', new Date(Date.now() - 3 * 86_400_000).toISOString()).limit(100),
+        ]);
+        const ids = [...new Set([...(open ?? []), ...(partial ?? [])].map((f) => f.provider_id as string))];
+        if (!ids.length) continue;
+        const rows = await client.fixturesByIds(ids);
+        const { error } = await db.rpc('ingest_fixtures', { p_provider: prov, p_sport: 'football', p_rows: rows });
+        if (error) throw error;
+        count += rows.length;
+        // Statistics (xG, corners, cards) for newly finished fixtures.
+        const finishedIds = rows.filter((r) => r.status === 'finished').map((r) => r.providerId);
+        const { data: finished } = await db.from('fixtures').select('id, provider_id').eq('provider', prov).in('provider_id', finishedIds);
+        for (const f of finished ?? []) {
+          const stats = await client.statistics(f.provider_id);
+          if (stats.length) await db.rpc('ingest_team_stats', { p_provider: prov, p_fixture: f.id, p_rows: stats });
+        }
       }
     } else if (mode === 'team_news') {
       const { data: soon } = await db.from('fixtures').select('id, provider_id').eq('provider', P).eq('status', 'scheduled')
