@@ -13,7 +13,7 @@ export async function updateCompetition(form: FormData) {
     const id = str(form, 'id')!;
     const cur = check(await supabase.from('competitions').select('provider_refs').eq('id', id).single());
     const refs = { ...(cur.provider_refs as Record<string, string>) };
-    for (const k of ['api_football', 'the_odds_api']) { const v = str(form, k); if (v) refs[k] = v; else delete refs[k]; }
+    for (const k of ['espn', 'api_football', 'the_odds_api']) { const v = str(form, k); if (v) refs[k] = v; else delete refs[k]; }
     check(await supabase.from('competitions').update({ active: bool(form, 'active'), featured: bool(form, 'featured'), tier: num(form, 'tier'), provider_refs: refs }).eq('id', id));
     return 'Competition updated';
   });
@@ -22,7 +22,7 @@ export async function updateCompetition(form: FormData) {
 export async function createCompetition(form: FormData) {
   await run('/sports', EDITOR_ROLES, async ({ supabase }) => {
     const refs: Record<string, string> = {};
-    for (const k of ['api_football', 'the_odds_api']) { const v = str(form, k); if (v) refs[k] = v; }
+    for (const k of ['espn', 'api_football', 'the_odds_api']) { const v = str(form, k); if (v) refs[k] = v; }
     check(await supabase.from('competitions').insert({ sport_id: str(form, 'sport_id')!, name: str(form, 'name')!, country_code: str(form, 'country_code')?.toUpperCase() ?? null, region: str(form, 'region'), tier: num(form, 'tier'), featured: bool(form, 'featured'), provider_refs: refs }));
     return 'Competition added. It will sync on the next fixture run.';
   });

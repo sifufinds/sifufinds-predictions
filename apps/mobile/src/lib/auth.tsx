@@ -2,13 +2,13 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
 
-export interface Profile { first_name: string; last_name: string; country_code: string | null; date_of_birth: string }
+export interface Profile { first_name: string; last_name: string; country_code: string | null; date_of_birth: string; phone_e164: string | null; telegram_username: string | null; marketing_consent: boolean }
 interface AuthState { session: Session | null; verified: boolean; loading: boolean; profile: Profile | null; refreshProfile: () => Promise<void> }
 
 const Ctx = createContext<AuthState>({ session: null, verified: false, loading: true, profile: null, refreshProfile: async () => {} });
 
 async function loadProfile(uid: string): Promise<Profile | null> {
-  const { data } = await supabase.from('user_profiles').select('first_name, last_name, country_code, date_of_birth').eq('user_id', uid).maybeSingle();
+  const { data } = await supabase.from('user_profiles').select('first_name, last_name, country_code, date_of_birth, phone_e164, telegram_username, marketing_consent').eq('user_id', uid).maybeSingle();
   return data;
 }
 

@@ -31,3 +31,11 @@ Read before significant work; append dated, specific learnings after. Categories
 
 ### 2026-11-28 — Email confirmation callback
 - `apps/mobile/src/app/auth/callback.tsx` must never `setSession` from tokens in an incoming link (an unsolicited link would silently switch the signed-in account). The link already confirmed the email server-side; show "confirmed" or the link's `error_description`, then send the user to sign-in. Sign-in offers `supabase.auth.resend({type:'signup'})` when the error is "Email not confirmed".
+
+### 2026-11-30 — Free ESPN data feed; mandatory mobile number
+- No API-Football / The Odds API keys exist. `_shared/providers/espn.ts` (keyless `site.api.espn.com/apis/site/v2/sports/soccer`) is the default sports+odds provider; `sync-fixtures`/`sync-odds` fall back to it unless the keyed integration is enabled AND its secret is set. Fixture ids are `<league>:<eventId>`; `ingest_fixtures` sets `competitions.provider_refs.espn` automatically, which `sync-odds` uses.
+- ESPN edge returns 403 for Deno's default User-Agent and for UAs containing a URL (`SifuFinds/1.0 (+https://…)` fails); send plain `SifuFinds/1.0`. Day ranges (`dates=A-B`) return 400; single days (`YYYYMMDD`), months (`YYYYMM`) and years work, so history uses months.
+- ESPN odds are American (convert with `americanToDecimal`), one book (DraftKings), only while `state==='pre'`; `c.odds` can contain `null` entries (crashed sync-odds before guarding `o?.provider`). AH lines stored from the home side, same as The Odds API. NPFL (`nga.1`) on ESPN stopped at May 2026; GH/KE leagues also sparse — don't promise African league coverage from ESPN.
+- Local check: 17 leagues → 2259 history fixtures in ~6 s, 31 fixtures priced (217 prices), 32 fixtures analysed into 800 predictions.
+- Sign-up requires `phone` (E.164) in auth metadata — `handle_new_auth_user` raises `Mobile number is required`; `telegram_username` optional. `marketing_consent_at` is stamped/cleared by trigger. Admin `/users/export` CSV only includes active, verified, opted-in users (formula-injection guarded).
+- Local `supabase functions serve` must run with `--env-file supabase/functions/.env.local`; without it jobs reject the cron secret with 401. Node is under `~/.nvm/versions/node/v22.23.5/bin` (not on PATH after VM restore).

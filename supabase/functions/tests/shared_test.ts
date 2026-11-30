@@ -54,3 +54,38 @@ Deno.test('quiet hours respect timezone and overnight windows', () => {
   assert(!inQuietHours(t, 'Asia/Tokyo', '22:00', '07:00')); // 08:30 in Tokyo
   assert(!inQuietHours(t, 'UTC', null, null));
 });
+
+Deno.test('ESPN status, odds conversion and event normalisation', async () => {
+  const { americanToDecimal, espnStatus, normaliseEspnEvent, normaliseEspnOdds, normaliseEspnStats } = await import('../_shared/providers/espn.ts');
+  assertEquals(espnStatus({ name: 'STATUS_FULL_TIME', state: 'post', completed: true }), 'finished');
+  assertEquals(espnStatus({ name: 'STATUS_POSTPONED', state: 'post' }), 'postponed');
+  assertEquals(espnStatus({ name: 'STATUS_FIRST_HALF', state: 'in' }), 'live');
+  assertEquals(americanToDecimal('+240'), 3.4);
+  assertEquals(americanToDecimal(-200), 1.5);
+  assertEquals(americanToDecimal('EVEN'), 2);
+  assertEquals(americanToDecimal(''), null);
+  assertEquals(americanToDecimal('+50'), null);
+  const comp = (state: string, odds: unknown[] = []) => ({
+    date: '2026-11-29T14:00Z', status: { type: { state, name: 'STATUS_SCHEDULED' } }, venue: { fullName: 'Anfield' },
+    competitors: [
+      { homeAway: 'home', score: '0', team: { id: '364', displayName: 'Liverpool', logo: 'l.png' } },
+      { homeAway: 'away', score: '0', team: { id: '359', displayName: 'Arsenal', logo: 'a.png' } },
+    ], odds,
+  });
+  const f = normaliseEspnEvent('eng.1', { name: 'English Premier League' }, { id: '1', competitions: [comp('pre')] })!;
+  assertEquals([f.providerId, f.status, f.homeScore, f.home.name, f.venue], ['eng.1:1', 'scheduled', null, 'Liverpool', 'Anfield']);
+  const odds = [{
+    provider: { name: 'DraftKings' }, drawOdds: { moneyLine: 250 },
+    moneyline: { home: { close: { odds: '+120' } }, away: { close: { odds: '+200' } } },
+    total: { over: { close: { line: 'o2.5', odds: '-120' } }, under: { close: { line: 'u2.5', odds: '+100' } } },
+    pointSpread: { home: { close: { line: '-0.5', odds: '+120' } }, away: { close: { line: '+0.5', odds: '-150' } } },
+  }];
+  const ev = normaliseEspnOdds('eng.1', { id: '1', competitions: [comp('pre', [null, ...odds])] }, '2026-11-28T00:00:00Z')!;
+  assertEquals(ev.bookmakers[0]!.bookmakerKey, 'draftkings');
+  assertEquals(ev.bookmakers[0]!.outcomes.map((o) => `${o.market}:${o.pick}:${o.line}:${o.odds}`),
+    ['1X2:home:null:2.2', '1X2:draw:null:3.5', '1X2:away:null:3', 'OU:over:2.5:1.833', 'OU:under:2.5:2', 'AH:home:-0.5:2.2', 'AH:away:-0.5:1.667']);
+  assertEquals(normaliseEspnOdds('eng.1', { id: '1', competitions: [comp('in', odds)] }, ''), null, 'no prices once the match has started');
+  assertEquals(normaliseEspnOdds('eng.1', { id: '1', competitions: [comp('pre', [])] }, ''), null);
+  const st = normaliseEspnStats({ boxscore: { teams: [{ team: { id: '364' }, statistics: [{ name: 'totalShots', displayValue: '12' }, { name: 'possessionPct', displayValue: '58.2' }] }] } });
+  assertEquals([st[0]!.shots, st[0]!.possession, st[0]!.xg], [12, 58.2, null]);
+});

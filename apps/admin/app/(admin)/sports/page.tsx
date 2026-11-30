@@ -44,6 +44,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
             <Field label="Country code" name="country_code" placeholder="GB" />
             <Field label="Region" name="region" placeholder="Europe" />
             <Field label="Tier" name="tier" type="number" />
+            <Field label="ESPN league code (free, no key)" name="espn" placeholder="eng.1" />
             <Field label="API-Football league ID" name="api_football" placeholder="39" />
             <Field label="The Odds API sport key" name="the_odds_api" placeholder="soccer_epl" />
             <div className="flex items-end gap-4"><Check label="Featured" name="featured" /><SubmitButton>Add</SubmitButton></div>
@@ -62,6 +63,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
                 <Td colSpan={2}>
                   <form action={updateCompetition} className="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="id" value={c.id} />
+                    <input name="espn" defaultValue={refs.espn ?? ''} placeholder="ESPN code" aria-label="ESPN league code" className="w-28 rounded border border-gray-300 px-2 py-1 text-xs" disabled={!canComps} />
                     <input name="api_football" defaultValue={refs.api_football ?? ''} placeholder="API-Football ID" aria-label="API-Football league ID" className="w-32 rounded border border-gray-300 px-2 py-1 text-xs" disabled={!canComps} />
                     <input name="the_odds_api" defaultValue={refs.the_odds_api ?? ''} placeholder="Odds API key" aria-label="The Odds API sport key" className="w-40 rounded border border-gray-300 px-2 py-1 text-xs" disabled={!canComps} />
                     <input name="tier" type="number" defaultValue={c.tier ?? ''} placeholder="Tier" aria-label="Tier" className="w-16 rounded border border-gray-300 px-2 py-1 text-xs" disabled={!canComps} />

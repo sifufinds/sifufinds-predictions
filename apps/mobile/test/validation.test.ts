@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ageOn, validateSignUp, type SignUpForm } from '../src/lib/validation';
+import { ageOn, normalisePhone, normaliseTelegram, validateSignUp, type SignUpForm } from '../src/lib/validation';
 
 const now = new Date('2026-11-28T12:00:00Z');
-const ok: SignUpForm = { firstName: 'Ada', lastName: 'Obi', email: 'ada@example.com', password: 'secret123', confirm: 'secret123', country: 'NG', dob: '1990-05-01', terms: true, privacy: true, marketing: false };
+const ok: SignUpForm = { firstName: 'Ada', lastName: 'Obi', email: 'ada@example.com', phone: '+234 803 123 4567', telegram: '', password: 'secret123', confirm: 'secret123', country: 'NG', dob: '1990-05-01', terms: true, privacy: true, marketing: false };
 
 describe('ageOn', () => {
   it('counts birthdays correctly', () => {
@@ -27,5 +27,25 @@ describe('validateSignUp', () => {
   it('validates email, password, confirmation and country', () => {
     const e = validateSignUp({ ...ok, email: 'x@y', password: 'short', confirm: 'nope', country: '' }, 18, now);
     expect(Object.keys(e).sort()).toEqual(['confirm', 'country', 'email', 'password']);
+  });
+});
+
+describe('contact details', () => {
+  it('requires a valid international mobile number', () => {
+    expect(validateSignUp({ ...ok, phone: '' }, 18, now).phone).toBeDefined();
+    expect(validateSignUp({ ...ok, phone: '0803 123 4567' }, 18, now).phone).toBeDefined();
+    expect(validateSignUp({ ...ok, phone: '+44 (0)20' }, 18, now).phone).toBeDefined();
+  });
+  it('normalises mobile numbers to E.164', () => {
+    expect(normalisePhone('+234 803-123 4567')).toBe('+2348031234567');
+    expect(normalisePhone('00447911123456')).toBe('+447911123456');
+    expect(normalisePhone('+0123456789')).toBeNull();
+  });
+  it('treats Telegram as optional but validates it when given', () => {
+    expect(validateSignUp({ ...ok, telegram: '' }, 18, now).telegram).toBeUndefined();
+    expect(validateSignUp({ ...ok, telegram: '@ab' }, 18, now).telegram).toBeDefined();
+    expect(normaliseTelegram('@Sifu_Fan1')).toBe('Sifu_Fan1');
+    expect(normaliseTelegram('https://t.me/sifu_fan1')).toBe('sifu_fan1');
+    expect(normaliseTelegram('1sifu')).toBeNull();
   });
 });

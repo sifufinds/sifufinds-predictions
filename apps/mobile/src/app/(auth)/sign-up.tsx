@@ -7,13 +7,13 @@ import { Button, Card, Chip, Field, s } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { must, useQuery } from '../../lib/useQuery';
 import { colors, space } from '../../lib/theme';
-import { validateSignUp, type SignUpForm } from '../../lib/validation';
+import { normalisePhone, normaliseTelegram, validateSignUp, type SignUpForm } from '../../lib/validation';
 
 interface Country { code: string; name: string; min_gambling_age: number; gambling_status: string }
 
 export default function SignUp() {
   const region = getLocales()[0]?.regionCode ?? '';
-  const [f, setF] = useState<SignUpForm>({ firstName: '', lastName: '', email: '', password: '', confirm: '', country: region, dob: '', terms: false, privacy: false, marketing: false });
+  const [f, setF] = useState<SignUpForm>({ firstName: '', lastName: '', email: '', phone: '', telegram: '', password: '', confirm: '', country: region, dob: '', terms: false, privacy: false, marketing: false });
   const [query, setQuery] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export default function SignUp() {
       email: f.email.trim(), password: f.password,
       options: {
         emailRedirectTo: Linking.createURL('/auth/callback'),
-        data: { first_name: f.firstName.trim(), last_name: f.lastName.trim(), country_code: f.country, date_of_birth: f.dob, terms_accepted: f.terms && f.privacy, terms_version: '1', marketing_consent: f.marketing },
+        data: { first_name: f.firstName.trim(), last_name: f.lastName.trim(), country_code: f.country, date_of_birth: f.dob, terms_accepted: f.terms && f.privacy, terms_version: '1', marketing_consent: f.marketing, phone: normalisePhone(f.phone), telegram_username: normaliseTelegram(f.telegram) || null },
       },
     });
     setBusy(false);
@@ -61,6 +61,8 @@ export default function SignUp() {
           <View style={{ flex: 1 }}><Field label="Last name" value={f.lastName} onChangeText={(v) => set('lastName', v)} autoComplete="family-name" error={errors.lastName} /></View>
         </View>
         <Field label="Email" value={f.email} onChangeText={(v) => set('email', v)} autoCapitalize="none" keyboardType="email-address" autoComplete="email" error={errors.email} />
+        <Field label="Mobile number (with country code)" value={f.phone} onChangeText={(v) => set('phone', v)} placeholder="+234 803 123 4567" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" error={errors.phone} />
+        <Field label="Telegram username (optional)" value={f.telegram} onChangeText={(v) => set('telegram', v)} placeholder="@username" autoCapitalize="none" autoCorrect={false} error={errors.telegram} />
         <Field label="Password (min 8 characters, letters and numbers)" value={f.password} onChangeText={(v) => set('password', v)} secureTextEntry autoComplete="new-password" error={errors.password} />
         <Field label="Confirm password" value={f.confirm} onChangeText={(v) => set('confirm', v)} secureTextEntry error={errors.confirm} />
         <Field label="Date of birth (YYYY-MM-DD)" value={f.dob} onChangeText={(v) => set('dob', v)} placeholder="1990-05-21" keyboardType="numbers-and-punctuation" error={errors.dob} />
@@ -73,7 +75,7 @@ export default function SignUp() {
         {[
           ['terms', <>I am at least {selected?.min_gambling_age ?? 18} and accept the <Link href="/legal/terms" style={s.link}>Terms of Use</Link></>],
           ['privacy', <>I have read the <Link href="/legal/privacy" style={s.link}>Privacy Policy</Link></>],
-          ['marketing', <>Send me offers and promotions (optional)</>],
+          ['marketing', <>Send me offers and promotions by SMS, WhatsApp, Telegram and email (optional). You can turn this off any time in Account.</>],
         ].map(([k, label]) => (
           <Pressable key={k as string} onPress={() => set(k as 'terms', !f[k as 'terms'])} style={[s.row, { marginBottom: space(3), gap: space(3) }]} accessibilityRole="switch">
             <Switch value={f[k as 'terms']} onValueChange={(v) => set(k as 'terms', v)} trackColor={{ true: colors.green }} />
