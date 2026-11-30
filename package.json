@@ -1,7 +1,10 @@
 {
   "name": "sifufinds-predictions",
   "private": true,
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -11,5 +14,13 @@
   },
   "devDependencies": {
     "supabase": "^2.20.0"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.34"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    }
   }
 }
