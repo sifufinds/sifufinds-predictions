@@ -11,7 +11,11 @@ type Row = any;
 Deno.serve(handler(async (req) => {
   const user = await requireVerifiedUser(req);
   const body = await req.json().catch(() => ({}));
-  const ids: string[] = [...new Set<string>(body.prediction_ids ?? [])];
+  const raw: unknown = body?.prediction_ids;
+  if (!Array.isArray(raw) || raw.length > 50 || !raw.every((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+    throw new HttpError(400, 'prediction_ids must be a list of prediction ids');
+  }
+  const ids: string[] = [...new Set<string>(raw)];
   if (ids.length < 2 || ids.length > 12) throw new HttpError(400, 'Select between 2 and 12 predictions');
   const db = adminClient();
 

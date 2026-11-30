@@ -53,7 +53,7 @@ export function handler(fn: (req: Request) => Promise<Response>) {
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);
-      return json({ error: e instanceof Error ? e.message : 'internal error' }, 500);
+      return json({ error: 'internal error' }, 500);
     }
   };
 }

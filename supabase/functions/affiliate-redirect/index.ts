@@ -33,7 +33,10 @@ Deno.serve(handler(async (req) => {
   if (!target) throw new HttpError(404, 'This bookmaker is not available in your country');
 
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  await db.from('affiliate_clicks').insert({
+  // Repeat taps within a minute are one click, so scripted requests cannot inflate affiliate stats.
+  const { count: recent } = await db.from('affiliate_clicks').select('id', { count: 'exact', head: true })
+    .eq('user_id', userId).eq('bookmaker_id', bookmaker).gt('created_at', new Date(Date.now() - 60_000).toISOString());
+  if (!recent) await db.from('affiliate_clicks').insert({
     user_id: userId, bookmaker_id: bookmaker, affiliate_link_id: (link as { link_id: string }).link_id, country_code: country,
     campaign: p.campaign ?? null, source_type: SOURCES.has(p.source) ? p.source : 'other', source_id: uuid.test(p.source_id ?? '') ? p.source_id : null,
     platform: ['ios', 'android', 'web'].includes(p.platform) ? p.platform : null, ip_hash: await hashIp(ip),

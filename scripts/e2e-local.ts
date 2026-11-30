@@ -156,6 +156,18 @@ try {
   check(sn.status === 200, `send-notifications sent=${sn.body.sent}`);
   const { data: sentNote } = await db.from('notifications').select('status, recipients, error').eq('id', note!.id).single();
   check(sentNote!.status === 'sent' && sentNote!.recipients === 1, `country-targeted notification delivered to 1 recipient (${sentNote!.status}${sentNote!.error ? `: ${sentNote!.error}` : ''})`);
+
+  // Offers reach only users who ticked the marketing opt-in, even when an admin targets them directly.
+  await db.from('user_preferences').update({ notify_promotions: true }).eq('user_id', nu.user!.id);
+  await db.from('user_profiles').update({ marketing_consent: false }).eq('user_id', nu.user!.id);
+  const promo = async () => {
+    const { data: n } = await db.from('notifications').insert({ category: 'promotions', title: 'E2E offer', body: 'E2E body', audience: { user_ids: [nu.user!.id] }, status: 'scheduled', scheduled_at: new Date().toISOString() }).select('id').single();
+    await fn('send-notifications');
+    return (await db.from('notifications').select('recipients').eq('id', n!.id).single()).data!.recipients;
+  };
+  check(await promo() === 0, 'promotion skipped for user without marketing consent');
+  await db.from('user_profiles').update({ marketing_consent: true }).eq('user_id', nu.user!.id);
+  check(await promo() === 1, 'promotion delivered once user opts in');
   console.log('\nE2E PASSED');
 } finally {
   // E2E_KEEP=1 leaves the labelled synthetic rows in place for local admin/mobile UI checks.

@@ -12,6 +12,8 @@ const PREF_BY_CATEGORY: Record<string, string> = {
   daily_best: 'notify_daily_best', accumulators: 'notify_accumulators', upcoming: 'notify_upcoming', prediction_updates: 'notify_prediction_updates',
   team_news: 'notify_team_news', odds_movements: 'notify_odds_movements', results: 'notify_results', promotions: 'notify_promotions', sponsored: 'notify_sponsored',
 };
+const MARKETING_CATEGORIES = new Set(['promotions', 'sponsored']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(handler(async (req) => {
   await requireJobAuth(req, ['super_admin', 'admin', 'editor']);
@@ -28,12 +30,16 @@ Deno.serve(handler(async (req) => {
         const aud = n.audience ?? {};
         const pref = aud.pref ?? PREF_BY_CATEGORY[n.category];
         const byCountry = !!aud.countries?.length;
+        // Offers go only to users who ticked the separate marketing opt-in, whatever the audience says.
+        const promo = MARKETING_CATEGORIES.has(n.category);
+        const profileJoin = byCountry || promo ? ', user_profiles!inner(country_code, marketing_consent)' : '';
         let q = db.from('user_preferences')
-          .select(`user_id, timezone, quiet_hours_start, quiet_hours_end, users!inner(status, email_verified_at${byCountry ? ', user_profiles!inner(country_code)' : ''})`)
+          .select(`user_id, timezone, quiet_hours_start, quiet_hours_end, users!inner(status, email_verified_at${profileJoin})`)
           .eq('users.status', 'active').not('users.email_verified_at', 'is', null);
         if (pref) q = q.eq(pref, true);
+        if (promo) q = q.eq('users.user_profiles.marketing_consent', true);
         if (byCountry) q = q.in('users.user_profiles.country_code', aud.countries);
-        if (aud.user_ids?.length) q = q.in('user_id', aud.user_ids);
+        if (Array.isArray(aud.user_ids) && aud.user_ids.length) q = q.in('user_id', aud.user_ids.filter((id: unknown) => typeof id === 'string' && UUID.test(id)));
         const { data: users, error } = await q.limit(50_000);
         if (error) throw error;
         const now = new Date();
