@@ -46,3 +46,10 @@ Read before significant work; append dated, specific learnings after. Categories
 - `sync-fixtures` results mode loops over every usable provider (enabled + key) and re-fetches finals from the last 3 days missing a score or half-time, so a provider switch doesn't strand published predictions on old-provider fixtures.
 - `stamp_marketing_consent` fires on every insert/update and keeps the old timestamp unless consent flips (users could otherwise backdate it); EXECUTE revoked from public/anon/authenticated (migration 015).
 - Edge function serve hot-reloads on file edits; a request mid-reload returns "invalid response was received from the upstream server" — just retry.
+
+## 2026-11-30 — Security audit learnings
+- RLS `for update using (user_id = auth.uid())` lets users write every column of their row. `user_profiles` now has a BEFORE UPDATE guard (`guard_profile_self_update`) blocking date of birth / terms changes for non-admins; `user_notifications` uses a column grant (`update (read_at)` only). Check new self-update policies for the same gap.
+- Promotional notifications (`promotions`, `sponsored`) must filter on `user_profiles.marketing_consent = true` in `send-notifications`; the `notify_promotions` preference alone is not consent.
+- pgTAP tests must scope counts to their own fixture ids; the local DB holds synced ESPN data. `active_ads()` uses the caller's profile, so test it with `request.jwt.claims` set.
+- npm `overrides` for nested deps (next→postcss, @expo/fingerprint→minimatch) only take effect after deleting the stale nested `node_modules/<parent>/node_modules/<dep>` entry from package-lock.json. Never delete the parent's own lock entry: npm then drops the package entirely.
+- `next dev` does not pick up `headers()` changes; verify security headers with `next build && next start`.
