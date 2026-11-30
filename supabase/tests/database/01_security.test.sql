@@ -79,7 +79,7 @@ select throws_ok($$select public.admin_analytics(30)$$, null, 'forbidden', 'non-
 select lives_ok($$update public.user_profiles set first_name = 'Ada2', telegram_username = 'ada_l' where user_id = '11111111-1111-1111-1111-111111111111'$$, 'user can edit name and contact details');
 select throws_ok($$update public.user_profiles set date_of_birth = '1970-01-01' where user_id = '11111111-1111-1111-1111-111111111111'$$, 'P0001', null, 'user cannot change date of birth');
 select throws_ok($$update public.user_profiles set terms_accepted_at = now() - interval '1 year' where user_id = '11111111-1111-1111-1111-111111111111'$$, 'P0001', null, 'user cannot rewrite terms acceptance');
-select throws_ok($$update public.user_profiles set phone_e164 = null where user_id = '11111111-1111-1111-1111-111111111111'$$, '23514', null, 'user cannot remove mobile number');
+select throws_ok($$update public.user_profiles set phone_e164 = null where user_id = '11111111-1111-1111-1111-111111111111'$$, 'P0001', null, 'user cannot remove mobile number');
 select throws_ok($$update public.user_notifications set notification_id = gen_random_uuid() where user_id = '11111111-1111-1111-1111-111111111111'$$, '42501', null, 'user cannot repoint inbox rows');
 select throws_ok($$insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
   ('66666666-6666-6666-6666-666666666666','00000000-0000-0000-0000-000000000000','authenticated','authenticated','nophone@test.dev',
