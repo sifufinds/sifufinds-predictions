@@ -43,6 +43,14 @@ export function normaliseEspnEvent(league: string, leagueInfo: Any, e: Any): Nor
   if (!c || !home?.team || !away?.team) return null;
   const status = espnStatus(c.status?.type ?? e.status?.type);
   const scored = status === 'live' || status === 'finished';
+  // ESPN's score includes extra time; markets settle on 90 minutes, i.e. the first two periods. Scoreboards omit
+  // period scores, so an extra-time final gets no score until the results sync reads the summary.
+  const extraTime = status === 'finished' && (/AET|PEN|EXTRA|SHOOTOUT/.test(c.status?.type?.name ?? '') || (c.status?.period ?? 0) > 2);
+  const regulation = (x: Any) => {
+    if (!extraTime) return int(x.score);
+    const p = (x.linescores ?? []).slice(0, 2).map((l: Any) => int(l.displayValue ?? l.value));
+    return p.length === 2 && p.every((v: number | null) => v != null) ? p[0] + p[1] : null;
+  };
   const ht = (x: Any) => (status === 'finished' || (c.status?.period ?? 0) > 1 ? int(x.linescores?.[0]?.displayValue ?? x.linescores?.[0]?.value) : null);
   const team = (x: Any) => ({ providerId: String(x.team.id), name: x.team.displayName ?? x.team.name, logo: x.team.logo ?? x.team.logos?.[0]?.href ?? null });
   return {
@@ -53,7 +61,7 @@ export function normaliseEspnEvent(league: string, leagueInfo: Any, e: Any): Nor
     venue: c.venue?.fullName ?? null,
     status,
     elapsed: status === 'live' ? int(String(c.status?.displayClock ?? '').replace(/'.*/, '')) : null,
-    homeScore: scored ? int(home.score) : null, awayScore: scored ? int(away.score) : null,
+    homeScore: scored ? regulation(home) : null, awayScore: scored ? regulation(away) : null,
     htHome: ht(home), htAway: ht(away),
   };
 }
@@ -143,7 +151,7 @@ export function espn(fetcher: Fetcher, leagues: string[] = [], base = ESPN_BASE)
       return out;
     },
     statistics: async (id) => normaliseEspnStats(await summary(id)),
-    injuries: async () => [],
+    injuries: () => Promise.resolve([]),
     async lineups(id): Promise<NormLineup[]> {
       const s = await summary(id);
       const player = (p: Any) => ({ id: p.athlete?.id != null ? String(p.athlete.id) : undefined, name: p.athlete?.displayName ?? 'Unknown', pos: p.position?.abbreviation ?? null });

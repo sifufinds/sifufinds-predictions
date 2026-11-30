@@ -89,3 +89,17 @@ Deno.test('ESPN status, odds conversion and event normalisation', async () => {
   const st = normaliseEspnStats({ boxscore: { teams: [{ team: { id: '364' }, statistics: [{ name: 'totalShots', displayValue: '12' }, { name: 'possessionPct', displayValue: '58.2' }] }] } });
   assertEquals([st[0]!.shots, st[0]!.possession, st[0]!.xg], [12, 58.2, null]);
 });
+
+Deno.test('ESPN extra-time finals settle on the 90-minute score', async () => {
+  const { normaliseEspnEvent } = await import('../_shared/providers/espn.ts');
+  const ev = (linescores?: unknown[]) => ({ id: '9', competitions: [{ date: '2026-11-29T14:00Z', status: { period: 4, type: { state: 'post', completed: true, name: 'STATUS_FINAL_AET' } },
+    competitors: [
+      { homeAway: 'home', score: '3', linescores: linescores && [{ displayValue: '1' }, { displayValue: '0' }, { displayValue: '2' }], team: { id: '1', displayName: 'A' } },
+      { homeAway: 'away', score: '1', linescores: linescores && [{ displayValue: '0' }, { displayValue: '1' }, { displayValue: '0' }], team: { id: '2', displayName: 'B' } },
+    ] }] });
+  const withPeriods = normaliseEspnEvent('uefa.champions', {}, ev([1]))!;
+  assertEquals([withPeriods.homeScore, withPeriods.awayScore, withPeriods.htHome, withPeriods.htAway], [1, 1, 1, 0]);
+  const scoreboard = normaliseEspnEvent('uefa.champions', {}, ev())!;
+  assertEquals([scoreboard.status, scoreboard.homeScore, scoreboard.awayScore], ['finished', null, null]);
+});
+
