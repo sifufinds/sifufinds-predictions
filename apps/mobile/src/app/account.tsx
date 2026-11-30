@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Button, Card, Field, s } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -21,6 +21,17 @@ export default function Account() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  // The profile loads asynchronously (e.g. after a reload on this screen); fill the form once it arrives.
+  const hydrated = useRef(!!profile);
+  useEffect(() => {
+    if (!profile || hydrated.current) return;
+    hydrated.current = true;
+    setFirst(profile.first_name ?? '');
+    setLast(profile.last_name ?? '');
+    setPhone(profile.phone_e164 ?? '');
+    setTelegram(profile.telegram_username ?? '');
+    setMarketing(profile.marketing_consent ?? false);
+  }, [profile]);
   const run = async (key: string, fn: () => Promise<string | void>) => {
     setBusy(key);
     try { const m = await fn(); if (m) notify(m); } catch (e) { notify('Something went wrong', (e as Error).message); } finally { setBusy(null); }
