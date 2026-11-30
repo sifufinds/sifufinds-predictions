@@ -114,7 +114,7 @@ try {
   const tokenFor = async (country: string) => {
     const email = `e2e-${country.toLowerCase()}-${Date.now()}@example.test`;
     await db.auth.admin.createUser({ email, password: 'e2e-Passw0rd', email_confirm: true,
-      user_metadata: { first_name: 'E2E', last_name: 'Click', date_of_birth: '1990-01-01', country_code: country, terms_accepted: true } });
+      user_metadata: { first_name: 'E2E', last_name: 'Click', date_of_birth: '1990-01-01', country_code: country, terms_accepted: true, phone: '+2348000000001' } });
     const c = createClient(URL_, KEY, { auth: { persistSession: false } });
     return (await c.auth.signInWithPassword({ email, password: 'e2e-Passw0rd' })).data.session!.access_token;
   };
@@ -148,7 +148,7 @@ try {
   check(voids!.length > 0 && voids!.every((v) => v.settlement === 'void'), 'cancelled fixture predictions voided');
   const { data: nu, error: nuErr } = await db.auth.admin.createUser({
     email: `e2e-${Date.now()}@example.test`, password: 'e2e-Passw0rd', email_confirm: true,
-    user_metadata: { first_name: 'E2E', last_name: 'User', date_of_birth: '1990-01-01', country_code: 'NG', terms_accepted: true },
+    user_metadata: { first_name: 'E2E', last_name: 'User', date_of_birth: '1990-01-01', country_code: 'NG', terms_accepted: true, phone: '+2348000000002' },
   });
   check(!nuErr && nu.user, 'verified test user created with profile metadata');
   const { data: note } = await db.from('notifications').insert({ category: 'announcement', title: 'E2E notice', body: 'E2E body', audience: { countries: ['NG'], user_ids: [nu.user!.id] }, status: 'scheduled', scheduled_at: new Date().toISOString() }).select('id').single();
