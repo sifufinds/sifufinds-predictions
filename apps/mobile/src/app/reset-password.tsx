@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Button, Field, s } from '../components/ui';
 import { supabase } from '../lib/supabase';
+import { passwordProblem } from '../lib/validation';
 import { space } from '../lib/theme';
 
 /** Opened from the password-reset email (sifufinds://reset-password#access_token=...&refresh_token=...). */
@@ -19,7 +20,8 @@ export default function ResetPassword() {
     if (access_token && refresh_token) supabase.auth.setSession({ access_token, refresh_token });
   }, [url]);
   const submit = async () => {
-    if (password.length < 8) return setMsg('At least 8 characters');
+    const pw = passwordProblem(password);
+    if (pw) return setMsg(pw);
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);

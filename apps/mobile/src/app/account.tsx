@@ -9,7 +9,7 @@ import { confirm, notify } from '../lib/confirm';
 import { signOut } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { colors, space } from '../lib/theme';
-import { normalisePhone, normaliseTelegram } from '../lib/validation';
+import { normalisePhone, normaliseTelegram, passwordProblem } from '../lib/validation';
 
 export default function Account() {
   const { session, profile, refreshProfile } = useAuth();
@@ -52,7 +52,8 @@ export default function Account() {
     if (error) throw error; setEmail(''); return 'Check both your current and new inbox to confirm the change.';
   });
   const changePassword = () => run('password', async () => {
-    if (password.length < 8) return 'Password must be at least 8 characters';
+    const pw = passwordProblem(password);
+    if (pw) return pw;
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw error; setPassword(''); return 'Password updated';
   });

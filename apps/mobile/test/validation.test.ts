@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageOn, normalisePhone, normaliseTelegram, validateSignUp, type SignUpForm } from '../src/lib/validation';
+import { ageOn, normalisePhone, normaliseTelegram, passwordProblem, safeExternalUrl, validateSignUp, type SignUpForm } from '../src/lib/validation';
 
 const now = new Date('2026-11-28T12:00:00Z');
 const ok: SignUpForm = { firstName: 'Ada', lastName: 'Obi', email: 'ada@example.com', phone: '+234 803 123 4567', telegram: '', password: 'secret123', confirm: 'secret123', country: 'NG', dob: '1990-05-01', terms: true, privacy: true, marketing: false };
@@ -47,5 +47,23 @@ describe('contact details', () => {
     expect(normaliseTelegram('@Sifu_Fan1')).toBe('Sifu_Fan1');
     expect(normaliseTelegram('https://t.me/sifu_fan1')).toBe('sifu_fan1');
     expect(normaliseTelegram('1sifu')).toBeNull();
+  });
+});
+
+describe('safeExternalUrl', () => {
+  it('allows https links only', () => {
+    expect(safeExternalUrl('https://bookie.example/join?x=1')).toBe('https://bookie.example/join?x=1');
+    for (const bad of ['javascript:alert(1)', 'http://bookie.example', 'intent://x#Intent;end', 'file:///etc/passwd', 'sifufinds://account', 'https://user:pw@evil.example', '', null, 42]) {
+      expect(safeExternalUrl(bad)).toBeNull();
+    }
+  });
+});
+
+describe('passwordProblem', () => {
+  it('requires 8+ characters with letters and numbers', () => {
+    expect(passwordProblem('abcdefgh')).not.toBeNull();
+    expect(passwordProblem('12345678')).not.toBeNull();
+    expect(passwordProblem('abc123')).not.toBeNull();
+    expect(passwordProblem('abcd1234')).toBeNull();
   });
 });

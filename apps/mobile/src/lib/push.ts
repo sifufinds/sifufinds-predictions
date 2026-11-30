@@ -48,7 +48,7 @@ export function usePushRegistration(verified: boolean) {
     registerPushToken().catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const url = r.notification.request.content.data?.url;
-      if (typeof url === 'string' && url.startsWith('/')) router.push(url as never);
+      if (typeof url === 'string' && /^\/(?![/\\])/.test(url)) router.push(url as never);
     });
     return () => sub.remove();
   }, [verified]);

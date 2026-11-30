@@ -4,6 +4,7 @@ import { adsFor, affiliateUrl, type Ad } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { useQuery } from '../lib/useQuery';
+import { safeExternalUrl } from '../lib/validation';
 import { colors, space } from '../lib/theme';
 import { Card, s } from './ui';
 
@@ -18,7 +19,8 @@ export function AdSlot({ placement }: { placement: string }) {
   const open = async () => {
     supabase.rpc('record_ad_event', { p_ad: ad.id, p_event: 'click', p_country: country ?? null }).then(() => {});
     const url = ad.bookmaker_id ? await affiliateUrl(ad.bookmaker_id, 'advertisement', Platform.OS, { sourceId: ad.id }) : ad.destination_url;
-    if (url) Linking.openURL(url);
+    const safe = safeExternalUrl(url);
+    if (safe) Linking.openURL(safe);
   };
   return (
     <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={`${ad.disclosure_label || 'Sponsored'}: ${ad.title}`}>

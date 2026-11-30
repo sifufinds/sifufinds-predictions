@@ -23,6 +23,9 @@ export function ageOn(dob: string, now = new Date()): number | null {
   return age;
 }
 
+export const passwordProblem = (p: string): string | null =>
+  p.length < 8 || !/[A-Za-z]/.test(p) || !/\d/.test(p) ? 'At least 8 characters with letters and numbers' : null;
+
 export function validateSignUp(f: SignUpForm, minAge: number, now = new Date()): Record<string, string> {
   const e: Record<string, string> = {};
   if (!f.firstName.trim()) e.firstName = 'Required';
@@ -30,7 +33,8 @@ export function validateSignUp(f: SignUpForm, minAge: number, now = new Date()):
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = 'Enter a valid email address';
   if (!normalisePhone(f.phone)) e.phone = 'Enter your mobile number with country code, e.g. +234 803 123 4567';
   if (normaliseTelegram(f.telegram) == null) e.telegram = 'Telegram usernames are 5-32 letters, numbers or underscores';
-  if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) e.password = 'At least 8 characters with letters and numbers';
+  const pw = passwordProblem(f.password);
+  if (pw) e.password = pw;
   if (f.confirm !== f.password) e.confirm = 'Passwords do not match';
   const age = ageOn(f.dob, now);
   if (age == null || age > 120) e.dob = 'Enter a valid date as YYYY-MM-DD';
@@ -38,4 +42,15 @@ export function validateSignUp(f: SignUpForm, minAge: number, now = new Date()):
   if (!/^[A-Z]{2}$/.test(f.country)) e.country = 'Select your country';
   if (!f.terms || !f.privacy) e.terms = 'You must accept the Terms of Use and Privacy Policy';
   return e;
+}
+
+/** Only plain https links may leave the app; anything else (javascript:, intent:, file:, custom schemes) is dropped. */
+export function safeExternalUrl(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !!u.hostname && !u.username && !u.password ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }
