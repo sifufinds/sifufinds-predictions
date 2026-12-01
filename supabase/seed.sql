@@ -1,0 +1,1 @@
+-- Local development seed: intentionally empty. No fixtures, odds or predictions are fabricated.

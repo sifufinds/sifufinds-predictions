@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+.next/
+.expo/
+*.log
+supabase/.branches
+supabase/.temp
+coverage/
+android/
+ios/
+web-build/
+.DS_Store
+/deno.lock
