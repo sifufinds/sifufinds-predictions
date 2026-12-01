@@ -40,7 +40,7 @@ export default function Profile() {
         <Item href="/legal/methodology" label="How our predictions work" />
       </Card>
       <Pressable onPress={() => Linking.openURL('https://t.me/sifufinds')} accessibilityRole="link"><Text style={[s.link, { textAlign: 'center', marginVertical: space(3) }]}>Join our Telegram channel</Text></Pressable>
-      <Pressable onPress={() => Linking.openURL('mailto:help@sifufinds.com')} accessibilityRole="link"><Text style={[s.link, { textAlign: 'center', marginBottom: space(4) }]}>Contact support</Text></Pressable>
+      <Pressable onPress={() => Linking.openURL('mailto:info@sifufinds.com')} accessibilityRole="link"><Text style={[s.link, { textAlign: 'center', marginBottom: space(4) }]}>Contact support</Text></Pressable>
       <View><Button title="Sign out" variant="outline" onPress={async () => { if (await confirm('Sign out?', 'You can sign back in at any time.', 'Sign out')) signOut(); }} /></View>
     </ScrollView>
   );

@@ -85,7 +85,7 @@ export default function Account() {
         <Text style={[s.label, { marginBottom: space(2) }]}>Profile</Text>
         <Field label="First name" value={first} onChangeText={setFirst} />
         <Field label="Last name" value={last} onChangeText={setLast} />
-        <Text style={[s.muted, { marginBottom: space(3) }]}>Country: {profile?.country_code} · Date of birth: {profile?.date_of_birth}. Contact help@sifufinds.com to correct these.</Text>
+        <Text style={[s.muted, { marginBottom: space(3) }]}>Country: {profile?.country_code} · Date of birth: {profile?.date_of_birth}. Contact info@sifufinds.com to correct these.</Text>
         <Button title="Save" onPress={saveName} loading={busy === 'name'} />
       </Card>
       <Card>
