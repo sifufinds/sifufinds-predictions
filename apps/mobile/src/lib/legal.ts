@@ -17,7 +17,7 @@ If gambling stops being fun, get free, confidential help:
 • Gamblers Anonymous: gamblersanonymous.org
 • Gambling Therapy (worldwide, multilingual): gamblingtherapy.org
 
-You can contact us at help@sifufinds.com.`,
+You can contact us at info@sifufinds.com.`,
   },
   methodology: {
     title: 'How our predictions work',
@@ -49,7 +49,7 @@ AI assistance may be used to phrase explanations, but every number comes from th
 6. Accounts. Keep your password secure. We may suspend accounts that abuse the service, scrape data or misrepresent age.
 7. Changes. We may update the service and these terms; material changes will be notified in the app.
 
-Contact: legal@sifufinds.com`,
+Contact: info@sifufinds.com`,
   },
   privacy: {
     title: 'Privacy policy',
@@ -63,7 +63,7 @@ Sharing: our infrastructure providers (Supabase for database and authentication,
 
 Retention: account data is kept while your account is active. Usage logs are minimised and deleted on a rolling basis.
 
-Your rights: access, correction, export and deletion are available in Account & privacy, or by emailing privacy@sifufinds.com. You may complain to your data protection authority.`,
+Your rights: access, correction, export and deletion are available in Account & privacy, or by emailing info@sifufinds.com. You may complain to your data protection authority.`,
   },
   'affiliate-disclosure': {
     title: 'Affiliate disclosure',
@@ -79,6 +79,6 @@ Paid placements are always labelled "Sponsored" or "Featured". Bookmaker offers 
 
 We only show gambling advertising to verified adult users and never in countries where online betting is prohibited. Ads must not target vulnerable people, suggest gambling is a solution to financial problems, or make misleading claims.
 
-Advertising enquiries: advertise@sifufinds.com`,
+Advertising enquiries: info@sifufinds.com`,
   },
 };
