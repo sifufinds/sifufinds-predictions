@@ -39,7 +39,7 @@ AI assistance may be used to phrase explanations, but every number comes from th
   },
   terms: {
     title: 'Terms of use',
-    body: `By using SifuFinds Sports Predictions you agree to these terms.
+    body: `By using SifuFinds you agree to these terms.
 
 1. Eligibility. You must be at least 18, or the legal gambling age in your country if higher, and provide accurate registration details.
 2. Information only. Predictions, statistics and odds are provided for information and entertainment. They are not financial advice and are not guaranteed. You are solely responsible for any bets you place.

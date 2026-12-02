@@ -4,7 +4,7 @@ import './globals.css';
 
 const inter = Inter({ subsets: ['latin'] });
 
-export const metadata: Metadata = { title: 'SifuFinds Admin', description: 'SifuFinds Sports Predictions administration', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'SifuFinds Admin', description: 'SifuFinds administration', robots: { index: false, follow: false } };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en"><body className={`${inter.className} antialiased`}>{children}</body></html>;
